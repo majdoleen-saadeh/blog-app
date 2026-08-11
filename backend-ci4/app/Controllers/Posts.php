@@ -1,0 +1,237 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Models\PostModel;
+
+class Posts extends BaseController
+{
+    //list all posts (public)
+    public function index()
+    {
+        $model = new PostModel();
+        $search = $this->request->getGet('q');
+        // Only show published posts for public access
+        $model->where('status', 'published');
+        // If a search query is provided, filter the posts by title or body
+        if (!empty($search)) {
+            $model->groupStart()
+                ->like('title', $search)
+                ->orLike('body', $search)
+                ->groupEnd();
+        }
+
+        $perPage = 10;
+        $posts = $model->orderBy('created_at', 'DESC')->paginate($perPage);
+        $pager = $model->pager;
+        //prepare the featured image URLs for each post
+        foreach ($posts as &$post) {
+            if (!empty($post['featured_image'])) {
+                $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
+            }
+        }
+
+        // Return the paginated response with meta and links
+        return $this->response->setStatusCode(200)->setJSON([
+            'success' => true,
+            'data'    => $posts,
+            'meta'    => [
+                'current_page' => $pager->getCurrentPage(),
+                'per_page'     => $pager->getPerPage(),
+                'total'        => $pager->getTotal(),
+                'last_page'    => $pager->getPageCount(),
+            ],
+            'links'   => [
+                'next'     => $pager->getNextPageURI(),
+                'previous' => $pager->getPreviousPageURI()
+            ]
+        ]);
+    }
+    //post details (public)
+    public function show($id)
+    {
+        $model = new PostModel();
+        $post = $model->find($id);
+
+        if (!$post) {
+            return $this->sendError('Post not found.', 404);
+        }
+        // Check if the post is a draft and if the requester is the owner
+        if ($post['status'] === 'draft') {
+            $userId = $this->getUserIdFromToken();
+            if ($post['user_id'] != $userId) {
+                return $this->sendError('You do not have permission to view this draft.', 403);
+            }
+        }
+
+        if (!empty($post['featured_image'])) {
+            $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
+        }
+
+        return $this->sendResponse($post, 'Post retrieved successfully.');
+    }
+    //create post (owner only)
+    public function create()
+    {
+        $rules = [
+            'title'          => 'required|min_length[3]|max_length[255]',
+            'body'           => 'required|min_length[10]',
+            'featured_image' => 'permit_empty|is_image[featured_image]|max_size[featured_image,2048]'
+        ];
+
+        if (!$this->validate($rules)) {
+            return $this->sendValidationError($this->validator->getErrors());
+        }
+
+        $model = new PostModel();
+        // Set default status to 'draft' if not provided
+        $status = $this->request->getPost('status');
+        if (empty($status)) {
+            $status = 'draft';
+        }
+
+        $data = [
+            'user_id' => $this->getUserIdFromToken(),
+            'title'   => $this->request->getPost('title'),
+            'body'    => $this->request->getPost('body'),
+            'status'  => $status
+        ];
+
+        $file = $this->request->getFile('featured_image');
+        $featuredImageUrl = null;
+
+        if ($file && $file->isValid() && !$file->hasMoved()) {
+            $newName = $file->getRandomName();
+            $file->move(FCPATH . 'uploads/posts', $newName);
+            $data['featured_image'] = $newName;
+            $featuredImageUrl = base_url('uploads/posts/' . $newName);
+        }
+
+        $insertId = $model->insert($data);
+
+        if (!$insertId) {
+            // If the insert fails, return an error response with the model's errors
+            return $this->sendError('Failed to save the post. ' . json_encode($model->errors()), 500);
+        }
+
+        $responseData = [
+            'id'     => $insertId,
+            'title'  => $data['title'],
+            'status' => $data['status']
+        ];
+
+        if ($featuredImageUrl) {
+            $responseData['featured_image_url'] = $featuredImageUrl;
+        }
+
+        return $this->sendResponse($responseData, 'Post created successfully.', 201);
+    }
+    //edit post (owner only)
+    public function update($id)
+    {
+        $model = new PostModel();
+        $post = $model->find($id);
+
+        if (!$post) {
+            return $this->sendError('Post not found.', 404);
+        }
+
+        if ($post['user_id'] != $this->getUserIdFromToken()) {
+            return $this->sendError('You are not authorized to update this post.', 403);
+        }
+
+        $rules = [
+            'title'          => 'permit_empty|min_length[3]|max_length[255]',
+            'body'           => 'permit_empty|min_length[10]',
+            'featured_image' => 'permit_empty|is_image[featured_image]|max_size[featured_image,2048]'
+        ];
+
+        if (!$this->validate($rules)) {
+            return $this->sendValidationError($this->validator->getErrors());
+        }
+
+        $data = [];
+        if ($this->request->getPost('title'))  $data['title']  = $this->request->getPost('title');
+        if ($this->request->getPost('body'))   $data['body']   = $this->request->getPost('body');
+        if ($this->request->getPost('status')) $data['status'] = $this->request->getPost('status');
+
+        $file = $this->request->getFile('featured_image');
+        if ($file && $file->isValid() && !$file->hasMoved()) {
+            $newName = $file->getRandomName();
+            $file->move(FCPATH . 'uploads/posts', $newName);
+            $data['featured_image'] = $newName;
+            //delete the old featured image if it exists
+            if (file_exists(FCPATH . 'uploads/posts/' . $post['featured_image'])) {
+                unlink(FCPATH . 'uploads/posts/' . $post['featured_image']);
+            }
+        }
+
+        if (!empty($data)) {
+            $model->update($id, $data);
+        }
+
+        return $this->sendResponse(['id' => $id], 'Post updated successfully.');
+    }
+    //delete post (owner only)
+    public function delete($id)
+    {
+        $model = new PostModel();
+        $post = $model->find($id);
+
+        if (!$post) {
+            return $this->sendError('Post not found.', 404);
+        }
+
+        if ($post['user_id'] != $this->getUserIdFromToken()) {
+            return $this->sendError('You are not authorized to delete this post.', 403);
+        }
+        //delete the featured image if it exists
+        if (!empty($post['featured_image']) && file_exists(FCPATH . 'uploads/posts/' . $post['featured_image'])) {
+            unlink(FCPATH . 'uploads/posts/' . $post['featured_image']);
+        }
+
+        $model->delete($id);
+        return $this->sendResponse([], 'Post deleted successfully.');
+    }
+    //get my posts (token required)
+    public function myPosts()
+    {
+        $model = new PostModel();
+        $userId = $this->getUserIdFromToken();
+        $status = $this->request->getGet('status'); // Optional: filter by status (draft or published)
+
+        $model->where('user_id', $userId);
+
+        if ($status === 'draft' || $status === 'published') {
+            $model->where('status', $status);
+        }
+
+        $posts = $model->orderBy('created_at', 'DESC')->findAll();
+
+        foreach ($posts as &$post) {
+            if (!empty($post['featured_image'])) {
+                $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
+            }
+        }
+
+        return $this->sendResponse($posts, 'My posts retrieved successfully.');
+    }
+    //get user posts by id (public)
+    public function getUserPosts($userId)
+    {
+        $model = new PostModel();
+        //get all published posts for the given user
+        $posts = $model->where('user_id', $userId)
+            ->where('status', 'published')
+            ->orderBy('created_at', 'DESC')
+            ->findAll();
+
+        foreach ($posts as &$post) {
+            if (!empty($post['featured_image'])) {
+                $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
+            }
+        }
+
+        return $this->sendResponse($posts, 'User posts retrieved successfully.');
+    }
+}
