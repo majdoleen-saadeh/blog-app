@@ -11,8 +11,13 @@ class Posts extends BaseController
     {
         $model = new PostModel();
         $search = $this->request->getGet('q');
+        $category = $this->request->getGet('category');
         // Only show published posts for public access
         $model->where('status', 'published');
+        // If a category is provided, filter posts by it
+        if (!empty($category)) {
+            $model->where('category', $category);
+        }
         // If a search query is provided, filter the posts by title or body
         if (!empty($search)) {
             $model->groupStart()
@@ -74,9 +79,9 @@ class Posts extends BaseController
     public function create()
     {
         $rules = [
-            'title'          => 'required|min_length[3]|max_length[255]',
-            'body'           => 'required|min_length[10]',
-            'featured_image' => 'permit_empty|is_image[featured_image]|max_size[featured_image,2048]'
+            'title'    => 'required|min_length[3]|max_length[255]',
+            'body'     => 'required|min_length[10]',
+            'category' => 'permit_empty|max_length[50]',
         ];
 
         if (!$this->validate($rules)) {
@@ -91,16 +96,27 @@ class Posts extends BaseController
         }
 
         $data = [
-            'user_id' => $this->getUserIdFromToken(),
-            'title'   => $this->request->getPost('title'),
-            'body'    => $this->request->getPost('body'),
-            'status'  => $status
+            'user_id'  => $this->getUserIdFromToken(),
+            'title'    => $this->request->getPost('title'),
+            'body'     => $this->request->getPost('body'),
+            'category' => $this->request->getPost('category'),
+            'status'   => $status
         ];
 
+        // نتحقق من الصورة يدويًا وبس إذا كانت موجودة فعليًا بالطلب
+        // (استخدام قاعدة is_image[] من validate() عندها bug معروف بـ CI4
+        // بيرمي خطأ فادح إذا حقل الملف مش موجود إطلاقًا بالطلب)
         $file = $this->request->getFile('featured_image');
         $featuredImageUrl = null;
 
         if ($file && $file->isValid() && !$file->hasMoved()) {
+            if (!in_array($file->getMimeType(), ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'])) {
+                return $this->sendError('Featured image must be a valid image file.', 422);
+            }
+            if ($file->getSize() > 2048 * 1024) {
+                return $this->sendError('Featured image must not exceed 2MB.', 422);
+            }
+
             $newName = $file->getRandomName();
             $file->move(FCPATH . 'uploads/posts', $newName);
             $data['featured_image'] = $newName;
@@ -115,9 +131,10 @@ class Posts extends BaseController
         }
 
         $responseData = [
-            'id'     => $insertId,
-            'title'  => $data['title'],
-            'status' => $data['status']
+            'id'       => $insertId,
+            'title'    => $data['title'],
+            'category' => $data['category'],
+            'status'   => $data['status']
         ];
 
         if ($featuredImageUrl) {
@@ -141,9 +158,9 @@ class Posts extends BaseController
         }
 
         $rules = [
-            'title'          => 'permit_empty|min_length[3]|max_length[255]',
-            'body'           => 'permit_empty|min_length[10]',
-            'featured_image' => 'permit_empty|is_image[featured_image]|max_size[featured_image,2048]'
+            'title'    => 'permit_empty|min_length[3]|max_length[255]',
+            'body'     => 'permit_empty|min_length[10]',
+            'category' => 'permit_empty|max_length[50]',
         ];
 
         if (!$this->validate($rules)) {
@@ -151,12 +168,20 @@ class Posts extends BaseController
         }
 
         $data = [];
-        if ($this->request->getPost('title'))  $data['title']  = $this->request->getPost('title');
-        if ($this->request->getPost('body'))   $data['body']   = $this->request->getPost('body');
-        if ($this->request->getPost('status')) $data['status'] = $this->request->getPost('status');
+        if ($this->request->getPost('title'))    $data['title']    = $this->request->getPost('title');
+        if ($this->request->getPost('body'))     $data['body']     = $this->request->getPost('body');
+        if ($this->request->getPost('category')) $data['category'] = $this->request->getPost('category');
+        if ($this->request->getPost('status'))   $data['status']   = $this->request->getPost('status');
 
         $file = $this->request->getFile('featured_image');
         if ($file && $file->isValid() && !$file->hasMoved()) {
+            if (!in_array($file->getMimeType(), ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'])) {
+                return $this->sendError('Featured image must be a valid image file.', 422);
+            }
+            if ($file->getSize() > 2048 * 1024) {
+                return $this->sendError('Featured image must not exceed 2MB.', 422);
+            }
+
             $newName = $file->getRandomName();
             $file->move(FCPATH . 'uploads/posts', $newName);
             $data['featured_image'] = $newName;

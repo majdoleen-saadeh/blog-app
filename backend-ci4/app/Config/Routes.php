@@ -2,7 +2,11 @@
 
 use CodeIgniter\Router\RouteCollection;
 
+
 /** @var RouteCollection $routes */
+
+$routes->get('/', 'Home::index');
+
 $routes->group('api/v1', function ($routes) {
     //public routes
     $routes->group('auth', function ($routes) {
@@ -19,6 +23,7 @@ $routes->group('api/v1', function ($routes) {
 
     $routes->get('posts', 'Posts::index'); // All published posts (with search)
     $routes->get('posts/(:num)', 'Posts::show/$1'); // Post details
+    $routes->get('posts/(:num)/comments', 'Comments::index/$1'); // Comments list for a post
     //token data
     $routes->group('', ['filter' => 'auth'], function ($routes) {
 

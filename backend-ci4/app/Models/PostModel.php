@@ -8,12 +8,13 @@ class PostModel extends Model
 {
     protected $table            = 'posts';
     protected $primaryKey       = 'id';
-    protected $allowedFields    = ['user_id', 'title', 'body', 'featured_image', 'status', 'published_at'];
+    protected $allowedFields    = ['user_id', 'title', 'body', 'category', 'featured_image', 'status', 'published_at'];
     protected $useTimestamps    = true;
     //validation rules for the Post model
     protected $validationRules = [
         'title'          => 'required|min_length[3]|max_length[255]',
         'body'           => 'required|min_length[10]',
+        'category'       => 'permit_empty|max_length[50]',
         'status'         => 'in_list[draft,published]',
         'featured_image' => 'permit_empty|max_length[255]',
     ];

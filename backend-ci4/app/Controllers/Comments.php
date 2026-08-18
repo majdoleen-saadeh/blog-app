@@ -7,6 +7,36 @@ use App\Models\PostModel;
 
 class Comments extends BaseController
 {
+    //list comments for a post (public)
+    public function index(int $postId)
+    {
+        $postModel = new PostModel();
+        $post = $postModel->find($postId);
+
+        if (!$post) {
+            return $this->sendError('Post not found.', 404);
+        }
+
+        $db = \Config\Database::connect();
+        $comments = $db->table('comments')
+            ->select('comments.id, comments.post_id, comments.user_id, comments.body, comments.created_at, user_profiles.display_name, user_profiles.profile_image')
+            ->join('user_profiles', 'user_profiles.user_id = comments.user_id', 'left')
+            ->where('comments.post_id', $postId)
+            ->orderBy('comments.created_at', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($comments as &$comment) {
+            $comment['display_name'] = $comment['display_name'] ?? 'Unknown User';
+            $comment['profile_image_url'] = !empty($comment['profile_image'])
+                ? base_url('uploads/profiles/' . $comment['profile_image'])
+                : base_url('uploads/profiles/default.jpg');
+            unset($comment['profile_image']);
+        }
+
+        return $this->sendResponse($comments, 'Comments retrieved successfully.');
+    }
+
     //create comment (authenticated users only)
     public function create(int $postId)
     {

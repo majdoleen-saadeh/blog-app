@@ -24,6 +24,7 @@ class Users extends BaseController
     //login, register, forgot password, reset password, logout, public profile
     public function processLogin()
     {
+        log_message('info', 'Processing login request...');
         $rules = [
             'email'    => 'required|valid_email',
             'password' => 'required'
@@ -33,10 +34,10 @@ class Users extends BaseController
             return $this->sendValidationError($this->validator->getErrors());
         }
 
-        $email      = $this->request->getPost('email');
-        $password   = $this->request->getPost('password');
+        $email      = $this->request->getVar('email');
+        $password   = $this->request->getVar('password');
         // For mobile apps, we can accept an optional device name for token identification
-        $deviceName = $this->request->getPost('device_name') ?? 'mobile_app';
+        $deviceName = $this->request->getVar('device_name') ?? 'mobile_app';
 
         $credentials = [
             'email'    => $email,
@@ -83,9 +84,9 @@ class Users extends BaseController
             return $this->sendValidationError($this->validator->getErrors());
         }
 
-        $name     = $this->request->getPost('name');
-        $email    = $this->request->getPost('email');
-        $password = $this->request->getPost('password');
+        $name     = $this->request->getVar('name');
+        $email    = $this->request->getVar('email');
+        $password = $this->request->getVar('password');
 
         // Custom Password Validation
         $customErrors = [];
