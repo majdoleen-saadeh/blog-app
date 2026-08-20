@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../src/context/AuthContext";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
+import { useTheme } from "../../src/context/ThemeContext";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -19,6 +20,7 @@ export default function LoginScreen() {
   const [rememberMe, setRememberMe] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
+  const { theme } = useTheme();
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -36,56 +38,76 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#1E1E2D" />
+        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
       </TouchableOpacity>
 
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Welcome back!</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Welcome back!
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Login to continue reading and publishing.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="user"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Enter your email"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="lock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Enter your password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
             <Feather
               name={showPassword ? "eye" : "eye-off"}
               size={20}
-              color="#7C7C8A"
+              color={theme.iconColor}
             />
           </TouchableOpacity>
         </View>
@@ -100,13 +122,19 @@ export default function LoginScreen() {
             >
               {rememberMe && <Feather name="check" size={12} color="#fff" />}
             </View>
-            <Text style={styles.checkboxLabel}>Remember me</Text>
+            <Text
+              style={[styles.checkboxLabel, { color: theme.textSecondary }]}
+            >
+              Remember me
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => router.push("/auth/forgot-password" as any)}
           >
-            <Text style={styles.forgotText}>Forgot password?</Text>
+            <Text style={[styles.forgotText, { color: theme.accent }]}>
+              Forgot password?
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -134,7 +162,7 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.footerContainer}>
-        <Text style={styles.footerText}>Don't have an account? </Text>
+        <Text style={styles.footerText}>Don&apos;t have an account? </Text>
         <TouchableOpacity onPress={() => router.push("/auth/register" as any)}>
           <Text style={styles.linkText}>Sign up</Text>
         </TouchableOpacity>

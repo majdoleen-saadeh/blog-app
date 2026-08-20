@@ -24,6 +24,7 @@ $routes->group('api/v1', function ($routes) {
     $routes->get('posts', 'Posts::index'); // All published posts (with search)
     $routes->get('posts/(:num)', 'Posts::show/$1'); // Post details
     $routes->get('posts/(:num)/comments', 'Comments::index/$1'); // Comments list for a post
+    $routes->get('posts/(:num)/votes', 'Votes::count/$1'); // Votes count for a post
     //token data
     $routes->group('', ['filter' => 'auth'], function ($routes) {
 
@@ -38,6 +39,7 @@ $routes->group('api/v1', function ($routes) {
 
         // Personal Posts
         $routes->get('me/posts', 'Posts::myPosts'); // Added for filtering (All, Draft, Published)
+        $routes->get('me/saved-posts', 'SavedPosts::index'); // Saved (bookmarked) posts
 
         // Posts Management
         $routes->post('posts', 'Posts::create');
@@ -47,6 +49,12 @@ $routes->group('api/v1', function ($routes) {
         // Comments Management
         $routes->post('posts/(:num)/comments', 'Comments::create/$1');
         $routes->delete('comments/(:num)', 'Comments::delete/$1');
+
+        // Votes (Likes) Management
+        $routes->post('posts/(:num)/votes/toggle', 'Votes::toggle/$1');
+
+        // Saved Posts (Bookmarks) Management
+        $routes->post('posts/(:num)/save/toggle', 'SavedPosts::toggle/$1');
 
         // Dashboard
         $routes->get('dashboard', 'Dashboard::index');

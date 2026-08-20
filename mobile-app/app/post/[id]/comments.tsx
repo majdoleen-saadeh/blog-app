@@ -11,6 +11,8 @@ import {
   Platform,
   Alert,
   ScrollView,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -20,17 +22,23 @@ import { postService } from "../../../src/services/postService";
 import { userService } from "../../../src/services/userService";
 import { timeAgo } from "../../../src/utils/time";
 import { PostThumbnail } from "../../../src/components/post-thumbnail";
+import { useTheme } from "../../../src/context/ThemeContext";
 
 export default function CommentsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { theme } = useTheme();
 
   const [post, setPost] = useState<any>(null);
   const [authorName, setAuthorName] = useState("Unknown Author");
   const [comments, setComments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sortOldestFirst, setSortOldestFirst] = useState(true);
+
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserAvatar, setCurrentUserAvatar] = useState<string | null>(
+    null,
+  );
 
   const [commentText, setCommentText] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -49,15 +57,20 @@ export default function CommentsScreen() {
       const postData = postRes?.data || postRes;
       setPost(postData);
 
-      console.log("[debug] raw /me response:", JSON.stringify(myRes));
-
       if (myRes) {
         const me = myRes?.data || myRes;
         const resolvedId = me?.id ?? me?.user_id ?? me?.user?.id;
-        console.log("[debug] resolved currentUserId:", resolvedId);
         setCurrentUserId(resolvedId ?? null);
-      } else {
-        console.log("[debug] /me request failed or returned nothing");
+
+        const avatarUrl = me?.profile_image_url || me?.user?.profile_image_url;
+        if (avatarUrl) {
+          setCurrentUserAvatar(avatarUrl);
+        } else {
+          const name = me?.display_name || me?.user?.display_name || "Me";
+          setCurrentUserAvatar(
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}`,
+          );
+        }
       }
 
       if (postData?.user_id) {
@@ -73,7 +86,6 @@ export default function CommentsScreen() {
       }
 
       const commentsList = commentsRes?.data || commentsRes || [];
-      console.log("[debug] raw comments list:", JSON.stringify(commentsList));
       setComments(commentsList);
     } catch (error) {
       console.error("Error fetching comments:", error);
@@ -100,6 +112,7 @@ export default function CommentsScreen() {
       setIsSending(true);
       await postService.addComment(Number(id), body);
       setCommentText("");
+      Keyboard.dismiss();
       await loadData();
     } catch (error: any) {
       const message = error.response?.data?.message || "Failed to add comment.";
@@ -123,12 +136,6 @@ export default function CommentsScreen() {
               await postService.deleteComment(commentId);
               setComments((prev) => prev.filter((c) => c.id !== commentId));
             } catch (error: any) {
-              console.error(
-                "Error deleting comment:",
-                error?.response?.status,
-                error?.response?.data,
-                error?.message,
-              );
               const status = error?.response?.status;
               const serverMessage =
                 error?.response?.data?.message || error?.response?.data?.error;
@@ -146,135 +153,231 @@ export default function CommentsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-      <View style={styles.header}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={["top", "left", "right"]}
+    >
+      <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={22} color="#1E1E2D" />
+          <Feather name="arrow-left" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Comments</Text>
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Comments
+        </Text>
         <TouchableOpacity
           hitSlop={10}
           onPress={() => setSortOldestFirst((prev) => !prev)}
         >
-          <Feather name="sliders" size={20} color="#1E1E2D" />
+          <Feather name="sliders" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#6C5CE7" />
+          <ActivityIndicator size="large" color={theme.accent} />
         </View>
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={90}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         >
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            onScrollBeginDrag={Keyboard.dismiss}
           >
-            <Text style={styles.sectionLabel}>Post</Text>
-
-            {!!post && (
-              <TouchableOpacity
-                style={styles.postPreview}
-                activeOpacity={0.8}
-                onPress={() => router.push(`/post/${id}` as any)}
-              >
-                <PostThumbnail
-                  uri={post.featured_image_url}
-                  style={styles.postPreviewImage}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.postPreviewTitle} numberOfLines={2}>
-                    {post.title}
-                  </Text>
-                  <Text style={styles.postPreviewAuthor}>by {authorName}</Text>
-                </View>
-              </TouchableOpacity>
-            )}
-
-            <View style={styles.commentsHeaderRow}>
-              <Text style={styles.commentsCountText}>
-                {comments.length} Comments
-              </Text>
-              <TouchableOpacity
-                style={styles.sortButton}
-                onPress={() => setSortOldestFirst((prev) => !prev)}
-              >
-                <Text style={styles.sortButtonText}>
-                  {sortOldestFirst ? "Oldest" : "Newest"}
+            <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+              <View style={{ flexGrow: 1 }}>
+                <Text
+                  style={[styles.sectionLabel, { color: theme.textSecondary }]}
+                >
+                  Post
                 </Text>
-                <Feather name="chevron-down" size={16} color="#7C7C8A" />
-              </TouchableOpacity>
-            </View>
 
-            {sortedComments.length === 0 ? (
-              <Text style={styles.emptyText}>
-                No comments yet. Be the first to comment!
-              </Text>
-            ) : (
-              sortedComments.map((comment) => {
-                const commentUserId = comment.user_id;
-                //?? comment.author_id ?? comment.user?.id;
-                const isMyComment =
-                  currentUserId !== null &&
-                  commentUserId !== undefined &&
-                  Number(commentUserId) === Number(currentUserId);
+                {!!post && (
+                  <TouchableOpacity
+                    style={[
+                      styles.postPreview,
+                      { backgroundColor: theme.cardBackground },
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() => router.push(`/post/${id}` as any)}
+                  >
+                    <PostThumbnail
+                      uri={post.featured_image_url}
+                      style={styles.postPreviewImage}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.postPreviewTitle,
+                          { color: theme.textPrimary },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {post.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.postPreviewAuthor,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        by {authorName}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
 
-                return (
-                  <View key={comment.id} style={styles.commentWrapper}>
-                    <View style={styles.commentItem}>
-                      <Image
-                        source={{
-                          uri:
-                            comment.profile_image_url ||
-                            "https://ui-avatars.com/api/?name=" +
-                              encodeURIComponent(
-                                comment.display_name || "User",
-                              ),
-                        }}
-                        style={styles.commentAvatar}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.commentTopRow}>
-                          <Text style={styles.commentAuthor}>
-                            {comment.display_name || "Unknown User"}
-                          </Text>
-                          <View style={styles.commentTopRowRight}>
-                            <Text style={styles.commentTime}>
-                              {timeAgo(comment.created_at)}
-                            </Text>
-                            {isMyComment && (
-                              <TouchableOpacity
-                                hitSlop={10}
-                                style={styles.deleteCommentButton}
-                                onPress={() => handleDeleteComment(comment.id)}
+                <View style={styles.commentsHeaderRow}>
+                  <Text
+                    style={[
+                      styles.commentsCountText,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    {comments.length} Comments
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.sortButton}
+                    onPress={() => setSortOldestFirst((prev) => !prev)}
+                  >
+                    <Text
+                      style={[
+                        styles.sortButtonText,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {sortOldestFirst ? "Oldest" : "Newest"}
+                    </Text>
+                    <Feather
+                      name="chevron-down"
+                      size={16}
+                      color={theme.iconColor}
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {sortedComments.length === 0 ? (
+                  <Text
+                    style={[styles.emptyText, { color: theme.textSecondary }]}
+                  >
+                    No comments yet. Be the first to comment!
+                  </Text>
+                ) : (
+                  sortedComments.map((comment) => {
+                    const commentUserId = comment.user_id;
+                    const isMyComment =
+                      currentUserId !== null &&
+                      commentUserId !== undefined &&
+                      Number(commentUserId) === Number(currentUserId);
+
+                    return (
+                      <View key={comment.id} style={styles.commentWrapper}>
+                        <View
+                          style={[
+                            styles.commentItem,
+                            { backgroundColor: theme.background },
+                          ]}
+                        >
+                          <Image
+                            source={{
+                              uri:
+                                comment.profile_image_url ||
+                                "https://ui-avatars.com/api/?name=" +
+                                  encodeURIComponent(
+                                    comment.display_name || "User",
+                                  ),
+                            }}
+                            style={[
+                              styles.commentAvatar,
+                              { backgroundColor: theme.cardBackground },
+                            ]}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <View style={styles.commentTopRow}>
+                              <Text
+                                style={[
+                                  styles.commentAuthor,
+                                  { color: theme.textPrimary },
+                                ]}
                               >
-                                <Feather name="x" size={18} color="#A0A0AB" />
-                              </TouchableOpacity>
-                            )}
+                                {comment.display_name || "Unknown User"}
+                              </Text>
+                              <View style={styles.commentTopRowRight}>
+                                <Text
+                                  style={[
+                                    styles.commentTime,
+                                    { color: theme.textSecondary },
+                                  ]}
+                                >
+                                  {timeAgo(comment.created_at)}
+                                </Text>
+                                {isMyComment && (
+                                  <TouchableOpacity
+                                    hitSlop={10}
+                                    style={styles.deleteCommentButton}
+                                    onPress={() =>
+                                      handleDeleteComment(comment.id)
+                                    }
+                                  >
+                                    <Feather
+                                      name="x"
+                                      size={18}
+                                      color={theme.iconColor}
+                                    />
+                                  </TouchableOpacity>
+                                )}
+                              </View>
+                            </View>
+                            <Text
+                              style={[
+                                styles.commentBody,
+                                { color: theme.textSecondary },
+                              ]}
+                            >
+                              {comment.body}
+                            </Text>
                           </View>
                         </View>
-                        <Text style={styles.commentBody}>{comment.body}</Text>
                       </View>
-                    </View>
-                  </View>
-                );
-              })
-            )}
+                    );
+                  })
+                )}
+              </View>
+            </TouchableWithoutFeedback>
           </ScrollView>
 
-          <View style={styles.composer}>
+          <View
+            style={[
+              styles.composer,
+              {
+                backgroundColor: theme.background,
+                borderTopColor: theme.borderColor,
+              },
+            ]}
+          >
             <Image
-              source={{ uri: "https://ui-avatars.com/api/?name=Me" }}
-              style={styles.composerAvatar}
+              source={{
+                uri: currentUserAvatar || "https://ui-avatars.com/api/?name=Me",
+              }}
+              style={[
+                styles.composerAvatar,
+                { backgroundColor: theme.cardBackground },
+              ]}
             />
             <TextInput
-              style={styles.composerInput}
+              style={[
+                styles.composerInput,
+                {
+                  backgroundColor: theme.inputBackground,
+                  color: theme.textPrimary,
+                },
+              ]}
               placeholder="Write a comment..."
-              placeholderTextColor="#A0A0AB"
+              placeholderTextColor={theme.placeholder}
               value={commentText}
               onChangeText={setCommentText}
               multiline
@@ -282,6 +385,7 @@ export default function CommentsScreen() {
             <TouchableOpacity
               style={[
                 styles.sendButton,
+                { backgroundColor: theme.accent },
                 (!commentText.trim() || isSending) && styles.sendButtonDisabled,
               ]}
               onPress={handleSend}
@@ -301,7 +405,7 @@ export default function CommentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     flexDirection: "row",
@@ -310,20 +414,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
   },
-  headerTitle: { fontSize: 17, fontWeight: "bold", color: "#1E1E2D" },
-  scrollContent: { padding: 20, paddingBottom: 24 },
+  headerTitle: { fontSize: 17, fontWeight: "bold" },
+  scrollContent: { padding: 20, paddingBottom: 24, flexGrow: 1 },
   sectionLabel: {
     fontSize: 13,
-    color: "#A0A0AB",
     fontWeight: "600",
     marginBottom: 10,
   },
   postPreview: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FAFAFC",
     borderRadius: 14,
     padding: 12,
     marginBottom: 20,
@@ -337,22 +438,20 @@ const styles = StyleSheet.create({
   postPreviewTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 4,
   },
-  postPreviewAuthor: { fontSize: 12, color: "#7C7C8A" },
+  postPreviewAuthor: { fontSize: 12 },
   commentsHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 16,
   },
-  commentsCountText: { fontSize: 15, fontWeight: "bold", color: "#1E1E2D" },
+  commentsCountText: { fontSize: 15, fontWeight: "bold" },
   sortButton: { flexDirection: "row", alignItems: "center" },
-  sortButtonText: { fontSize: 13, color: "#7C7C8A", marginRight: 2 },
+  sortButtonText: { fontSize: 13, marginRight: 2 },
   emptyText: {
     fontSize: 14,
-    color: "#A0A0AB",
     textAlign: "center",
     marginTop: 30,
   },
@@ -361,7 +460,6 @@ const styles = StyleSheet.create({
   },
   commentItem: {
     flexDirection: "row",
-    backgroundColor: "#fff",
     paddingVertical: 4,
   },
   commentAvatar: {
@@ -369,7 +467,6 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     marginRight: 12,
-    backgroundColor: "#F3F0FF",
   },
   commentTopRow: {
     flexDirection: "row",
@@ -381,9 +478,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  commentAuthor: { fontSize: 14, fontWeight: "bold", color: "#1E1E2D" },
-  commentTime: { fontSize: 12, color: "#A0A0AB" },
-  commentBody: { fontSize: 14, color: "#4A4A5A", lineHeight: 20 },
+  commentAuthor: { fontSize: 14, fontWeight: "bold" },
+  commentTime: { fontSize: 12 },
+  commentBody: { fontSize: 14, lineHeight: 20 },
   deleteCommentButton: {
     marginLeft: 10,
   },
@@ -393,29 +490,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
-    backgroundColor: "#fff",
   },
   composerAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
     marginRight: 10,
-    backgroundColor: "#F3F0FF",
   },
   composerInput: {
     flex: 1,
-    backgroundColor: "#FAFAFC",
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 14,
-    color: "#1E1E2D",
     maxHeight: 100,
     marginRight: 10,
   },
   sendButton: {
-    backgroundColor: "#6C5CE7",
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 20,

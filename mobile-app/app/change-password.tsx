@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { api } from "../src/services/api";
+import { useTheme } from "../src/context/ThemeContext";
 
 export default function ChangePasswordScreen() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -19,6 +20,7 @@ export default function ChangePasswordScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const router = useRouter();
+  const { theme } = useTheme();
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -56,67 +58,95 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#1E1E2D" />
+        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
       </TouchableOpacity>
 
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Change Password</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Change Password
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Update your password to keep your account secure.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="unlock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Current Password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={currentPassword}
             onChangeText={setCurrentPassword}
             secureTextEntry
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="lock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="New Password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={newPassword}
             onChangeText={setNewPassword}
             secureTextEntry
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="check-circle"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Confirm New Password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 

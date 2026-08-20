@@ -11,6 +11,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { authService } from "../../src/services/authServices";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
+import { useTheme } from "../../src/context/ThemeContext";
 
 export default function RegisterScreen() {
   const [name, setName] = useState("");
@@ -21,6 +22,7 @@ export default function RegisterScreen() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const router = useRouter();
+  const { theme } = useTheme();
 
   const handleRegister = async () => {
     if (!name || !email || !password || !passwordConfirmation) {
@@ -30,6 +32,11 @@ export default function RegisterScreen() {
 
     if (password !== passwordConfirmation) {
       Alert.alert("Error", "Passwords do not match");
+      return;
+    }
+
+    if (!agreeTerms) {
+      Alert.alert("Error", "You must agree to the Terms & Conditions");
       return;
     }
 
@@ -43,7 +50,6 @@ export default function RegisterScreen() {
 
       if (response.success || response.token) {
         Alert.alert("Success", "Account created successfully!");
-
         router.replace("/(tabs)");
       } else {
         Alert.alert(
@@ -52,7 +58,6 @@ export default function RegisterScreen() {
         );
       }
     } catch (error: any) {
-      // console.error("Register error:", error);
       const errorData = error.response?.data;
 
       if (errorData?.errors) {
@@ -65,91 +70,127 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#1E1E2D" />
+        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
       </TouchableOpacity>
 
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Create your account</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Create your account
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Join BlogHub and start your blogging journey.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="user"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Enter your full name"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={name}
             onChangeText={setName}
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="mail"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Enter your email"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="lock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Create a password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
             <Feather
               name={showPassword ? "eye" : "eye-off"}
               size={20}
-              color="#7C7C8A"
+              color={theme.iconColor}
             />
           </TouchableOpacity>
         </View>
 
         {/* Confirm Password Input */}
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="lock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Confirm your password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={passwordConfirmation}
             onChangeText={setPasswordConfirmation}
             secureTextEntry={!showConfirmPassword}
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
           <TouchableOpacity
             onPress={() => setShowConfirmPassword(!showConfirmPassword)}
@@ -157,7 +198,7 @@ export default function RegisterScreen() {
             <Feather
               name={showConfirmPassword ? "eye" : "eye-off"}
               size={20}
-              color="#7C7C8A"
+              color={theme.iconColor}
             />
           </TouchableOpacity>
         </View>
@@ -168,27 +209,47 @@ export default function RegisterScreen() {
             onPress={() => setAgreeTerms(!agreeTerms)}
           >
             <View
-              style={[styles.checkbox, agreeTerms && styles.checkboxChecked]}
+              style={[
+                styles.checkbox,
+                { borderColor: theme.iconColor },
+                agreeTerms && {
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
+                },
+              ]}
             >
               {agreeTerms && <Feather name="check" size={12} color="#fff" />}
             </View>
           </TouchableOpacity>
-          <Text style={styles.termsText}>
+          <Text style={[styles.termsText, { color: theme.textSecondary }]}>
             I agree to the{" "}
-            <Text style={styles.termsLink}>Terms & Conditions</Text> and{" "}
-            <Text style={styles.termsLink}>Privacy Policy</Text>
+            <Text style={[styles.termsLink, { color: theme.accent }]}>
+              Terms & Conditions
+            </Text>{" "}
+            and{" "}
+            <Text style={[styles.termsLink, { color: theme.accent }]}>
+              Privacy Policy
+            </Text>
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.primaryButton} onPress={handleRegister}>
+        <TouchableOpacity
+          style={[
+            styles.primaryButton,
+            { backgroundColor: theme.accent, shadowColor: theme.accent },
+          ]}
+          onPress={handleRegister}
+        >
           <Text style={styles.primaryButtonText}>Create Account</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.footerContainer}>
-        <Text style={styles.footerText}>Already have an account? </Text>
+        <Text style={[styles.footerText, { color: theme.textSecondary }]}>
+          Already have an account?{" "}
+        </Text>
         <TouchableOpacity onPress={() => router.push("/auth/login" as any)}>
-          <Text style={styles.linkText}>Login</Text>
+          <Text style={[styles.linkText, { color: theme.accent }]}>Login</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -198,7 +259,6 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
     paddingHorizontal: 24,
     justifyContent: "center",
   },
@@ -215,12 +275,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
-    color: "#7C7C8A",
     textAlign: "center",
   },
   formContainer: {
@@ -230,12 +288,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     marginBottom: 14,
-    backgroundColor: "#FAFAFC",
   },
   inputIcon: {
     marginRight: 12,
@@ -243,7 +299,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: "#1E1E2D",
   },
   termsContainer: {
     flexDirection: "row",
@@ -259,32 +314,23 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderWidth: 1,
-    borderColor: "#A0A0AB",
     borderRadius: 4,
     justifyContent: "center",
     alignItems: "center",
   },
-  checkboxChecked: {
-    backgroundColor: "#6C5CE7",
-    borderColor: "#6C5CE7",
-  },
   termsText: {
     flex: 1,
     fontSize: 13,
-    color: "#7C7C8A",
     lineHeight: 18,
   },
   termsLink: {
-    color: "#6C5CE7",
     fontWeight: "500",
   },
   primaryButton: {
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#6C5CE7",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -302,11 +348,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   footerText: {
-    color: "#7C7C8A",
     fontSize: 14,
   },
   linkText: {
-    color: "#6C5CE7",
     fontSize: 14,
     fontWeight: "bold",
   },

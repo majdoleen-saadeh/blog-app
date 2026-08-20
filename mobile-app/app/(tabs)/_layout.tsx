@@ -1,20 +1,23 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-
+import { useTheme } from "../../src/context/ThemeContext";
 export default function TabsLayout() {
+  const { theme } = useTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#6C5CE7",
-        tabBarInactiveTintColor: "#7C7C8A",
+        tabBarActiveTintColor: theme.tabActive,
+        tabBarInactiveTintColor: theme.tabInactive,
         tabBarStyle: {
+          backgroundColor: theme.cardBackground,
           borderTopWidth: 1,
-          borderTopColor: "#E5E5EA",
+          borderTopColor: theme.borderColor,
           height: 60,
           paddingBottom: 8,
           paddingTop: 8,
+          elevation: 0,
         },
         tabBarLabelStyle: {
           fontSize: 12,

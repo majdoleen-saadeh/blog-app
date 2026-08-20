@@ -13,28 +13,26 @@ class Dashboard extends BaseController
 
         $postModel = new PostModel();
         $commentModel = new CommentModel();
-        //how many posts, published posts, draft posts, and comments received for the authenticated user
+
+        // how many posts, published posts, and draft posts for the authenticated user
         $totalPosts = $postModel->where('user_id', $userId)->countAllResults();
-        //published posts
+
+        // published posts
         $publishedPosts = $postModel->where('user_id', $userId)
             ->where('status', 'published')
             ->countAllResults();
-        //draft posts
+
+        // draft posts
         $draftPosts = $postModel->where('user_id', $userId)
             ->where('status', 'draft')
             ->countAllResults();
-
-        //comments received on the user's posts
-        $commentsReceived = $commentModel->select('comments.id')
-            ->join('posts', 'posts.id = comments.post_id')
-            ->where('posts.user_id', $userId)
-            ->countAllResults();
+        $commentsMade = $commentModel->where('user_id', $userId)->countAllResults();
 
         $data = [
-            'total_posts'       => $totalPosts,
-            'published_posts'   => $publishedPosts,
-            'draft_posts'       => $draftPosts,
-            'comments_received' => $commentsReceived
+            'total_posts'     => $totalPosts,
+            'published_posts' => $publishedPosts,
+            'draft_posts'     => $draftPosts,
+            'comments_made'   => $commentsMade
         ];
 
         return $this->sendResponse($data, 'Dashboard data retrieved successfully.');

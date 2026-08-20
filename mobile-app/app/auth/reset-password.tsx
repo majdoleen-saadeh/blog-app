@@ -11,10 +11,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { api } from "../../src/services/api";
+import { useTheme } from "../../src/context/ThemeContext";
 
 export default function ResetPasswordScreen() {
   const { email } = useLocalSearchParams<{ email: string }>();
   const router = useRouter();
+  const { theme } = useTheme();
 
   const [token, setToken] = useState("5555");
   const [password, setPassword] = useState("");
@@ -58,14 +60,18 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#1E1E2D" />
+        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
       </TouchableOpacity>
 
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Create New Password</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Create New Password
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Enter the verification code and your new secure password.
         </Text>
       </View>

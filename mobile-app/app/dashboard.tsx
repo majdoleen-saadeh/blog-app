@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -9,11 +9,21 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { userService } from "../src/services/userService";
+import { useTheme } from "../src/context/ThemeContext";
+
+const getGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour >= 12 && hour < 24) {
+    return "Good evening";
+  }
+  return "Good morning";
+};
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
   const [isLoading, setIsLoading] = useState(true);
   const [userName, setUserName] = useState("User");
   const [stats, setStats] = useState({
@@ -23,42 +33,48 @@ export default function DashboardScreen() {
     total_comments: 0,
   });
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchDashboardData();
+    }, []),
+  );
 
   const fetchDashboardData = async () => {
     try {
-      setIsLoading(true);
-
       const userRes = await userService.getMe();
-      const actualUser = userRes?.data || userRes;
+
+      const actualUser = userRes?.data?.data || userRes?.data || userRes;
       if (actualUser && (actualUser.name || actualUser.display_name)) {
         setUserName((actualUser.name || actualUser.display_name).split(" ")[0]);
       }
 
       const dashRes = await userService.getDashboard();
-      const dashData = dashRes?.data || dashRes;
-      if (dashData) {
+      const responseBody = dashRes?.data || dashRes;
+      const statsData = responseBody?.data || responseBody;
+
+      if (statsData) {
         setStats({
-          total_posts: dashData.total_posts || 0,
-          published_posts: dashData.published_posts || 0,
-          draft_posts: dashData.draft_posts || 0,
-          total_comments: dashData.total_comments || 0,
+          total_posts: statsData.total_posts || 0,
+          published_posts: statsData.published_posts || 0,
+          draft_posts: statsData.draft_posts || 0,
+          total_comments: statsData.comments_made || 0,
         });
       }
     } catch (error) {
-      console.error("Error fetching dashboard data:", error);
+      // console.error("Error fetching dashboard data:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={["top"]}
+    >
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={24} color="#1E1E2D" />
+          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -67,48 +83,119 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.greetingContainer}>
-          <Text style={styles.greetingTitle}>Good morning, {userName} 👋</Text>
-          <Text style={styles.greetingSubtitle}>
+          <Text style={[styles.greetingTitle, { color: theme.textPrimary }]}>
+            {getGreeting()}, {userName} 👋
+          </Text>
+          <Text
+            style={[styles.greetingSubtitle, { color: theme.textSecondary }]}
+          >
             Here's what's happening with your blog.
           </Text>
         </View>
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color="#6C5CE7" />
+            <ActivityIndicator size="large" color={theme.accent} />
           </View>
         ) : (
           <View style={styles.gridContainer}>
-            <View style={styles.statCard}>
-              <View style={[styles.iconBox, { backgroundColor: "#F3F0FF" }]}>
-                <Feather name="file-text" size={24} color="#6C5CE7" />
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconBox,
+                  { backgroundColor: "rgba(108, 92, 231, 0.15)" },
+                ]}
+              >
+                <Feather name="file-text" size={24} color={theme.accent} />
               </View>
-              <Text style={styles.statNumber}>{stats.total_posts}</Text>
-              <Text style={styles.statLabel}>Total Posts</Text>
+              <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                {stats.total_posts}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+                Total Posts
+              </Text>
             </View>
 
-            <View style={styles.statCard}>
-              <View style={[styles.iconBox, { backgroundColor: "#EAFAF1" }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconBox,
+                  { backgroundColor: "rgba(39, 174, 96, 0.15)" },
+                ]}
+              >
                 <Feather name="check-circle" size={24} color="#27AE60" />
               </View>
-              <Text style={styles.statNumber}>{stats.published_posts}</Text>
-              <Text style={styles.statLabel}>Published</Text>
+              <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                {stats.published_posts}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+                Published
+              </Text>
             </View>
 
-            <View style={styles.statCard}>
-              <View style={[styles.iconBox, { backgroundColor: "#FEF5E7" }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconBox,
+                  { backgroundColor: "rgba(243, 156, 18, 0.15)" },
+                ]}
+              >
                 <Feather name="file" size={24} color="#F39C12" />
               </View>
-              <Text style={styles.statNumber}>{stats.draft_posts}</Text>
-              <Text style={styles.statLabel}>Drafts</Text>
+              <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                {stats.draft_posts}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+                Drafts
+              </Text>
             </View>
-
-            <View style={styles.statCard}>
-              <View style={[styles.iconBox, { backgroundColor: "#EBF5FF" }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconBox,
+                  { backgroundColor: "rgba(52, 152, 219, 0.15)" },
+                ]}
+              >
                 <Feather name="message-circle" size={24} color="#3498DB" />
               </View>
-              <Text style={styles.statNumber}>{stats.total_comments}</Text>
-              <Text style={styles.statLabel}>Comments</Text>
+              <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                {stats.total_comments}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+                Comments
+              </Text>
             </View>
           </View>
         )}
@@ -118,7 +205,7 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFF" },
+  container: { flex: 1 },
   center: { marginTop: 40, alignItems: "center" },
   header: { paddingHorizontal: 20, paddingVertical: 10 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
@@ -127,10 +214,9 @@ const styles = StyleSheet.create({
   greetingTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 6,
   },
-  greetingSubtitle: { fontSize: 14, color: "#7C7C8A" },
+  greetingSubtitle: { fontSize: 14 },
 
   gridContainer: {
     flexDirection: "row",
@@ -140,12 +226,10 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: "48%",
-    backgroundColor: "#FFF",
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#F3F4F6",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -163,8 +247,7 @@ const styles = StyleSheet.create({
   statNumber: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 4,
   },
-  statLabel: { fontSize: 13, color: "#7C7C8A", fontWeight: "500" },
+  statLabel: { fontSize: 13, fontWeight: "500" },
 });

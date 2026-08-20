@@ -11,11 +11,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { api } from "../../src/services/api";
+import { useTheme } from "../../src/context/ThemeContext";
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const { theme } = useTheme();
 
   const handleSendResetLink = async () => {
     if (!email) {
@@ -54,36 +56,48 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#1E1E2D" />
+        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
       </TouchableOpacity>
 
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Forgot Password?</Text>
-        <Text style={styles.subtitle}>
-          No worries! Enter your email and we'll send you a link to reset your
-          password.
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Forgot Password?
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          No worries! Enter your email and we&apos;ll send you a link to reset
+          your password.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
         {/* Email Input */}
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="mail"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Enter your email"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
-            style={styles.input}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
 

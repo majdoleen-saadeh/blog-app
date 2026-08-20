@@ -15,6 +15,7 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../../src/services/api";
+import { useTheme } from "../../src/context/ThemeContext";
 
 const CATEGORIES = [
   "Technology",
@@ -27,26 +28,53 @@ const CATEGORIES = [
 
 export default function CreatePostScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // لحساب عدد الكلمات
   const wordCount = content
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 0).length;
 
-  const pickImage = async () => {
+  const openGallery = async () => {
+    const permissionResult =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permissionResult.granted === false) {
+      Alert.alert(
+        "Permission Required",
+        "You need to allow access to your photos.",
+      );
+      return;
+    }
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [3, 2],
       quality: 0.5,
     });
+    if (!result.canceled) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
 
+  const openCamera = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+    if (permissionResult.granted === false) {
+      Alert.alert(
+        "Permission Required",
+        "You need to allow access to your camera.",
+      );
+      return;
+    }
+    let result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [3, 2],
+      quality: 0.5,
+    });
     if (!result.canceled) {
       setImageUri(result.assets[0].uri);
     }
@@ -91,7 +119,12 @@ export default function CreatePostScreen() {
           "Success",
           `Post ${status === "published" ? "published" : "saved"} successfully!`,
         );
-        router.back();
+        setTitle("");
+        setContent("");
+        setCategory(null);
+        setImageUri(null);
+
+        router.replace("/(tabs)");
       }
     } catch (error: any) {
       console.error(
@@ -109,13 +142,18 @@ export default function CreatePostScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
+      <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Text style={styles.cancelText}>Cancel</Text>
+          <Text style={[styles.cancelText, { color: theme.textSecondary }]}>
+            Cancel
+          </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create Post</Text>
-        {/* تم وضع مساحة فارغة هنا للحفاظ على توازن العنوان في المنتصف */}
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Create Post
+        </Text>
         <View style={{ width: 50 }} />
       </View>
 
@@ -124,72 +162,61 @@ export default function CreatePostScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Title</Text>
-          <View style={styles.titleInputContainer}>
+          <Text style={[styles.label, { color: theme.textPrimary }]}>
+            Title
+          </Text>
+          <View
+            style={[
+              styles.titleInputContainer,
+              { borderBottomColor: theme.borderColor },
+            ]}
+          >
             <TextInput
-              style={styles.titleInput}
+              style={[styles.titleInput, { color: theme.textPrimary }]}
               placeholder="Enter post title"
-              placeholderTextColor="#A0A0AB"
+              placeholderTextColor={theme.placeholder}
               value={title}
               onChangeText={setTitle}
               maxLength={100}
             />
           </View>
-          <Text style={styles.counterText}>{title.length}/100</Text>
+          <Text style={[styles.counterText, { color: theme.textSecondary }]}>
+            {title.length}/100
+          </Text>
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Content</Text>
-          <View style={styles.contentContainer}>
-            <View style={styles.toolbar}>
-              <Feather
-                name="bold"
-                size={18}
-                color="#1E1E2D"
-                style={styles.toolIcon}
-              />
-              <Feather
-                name="italic"
-                size={18}
-                color="#1E1E2D"
-                style={styles.toolIcon}
-              />
-              <Feather
-                name="list"
-                size={18}
-                color="#1E1E2D"
-                style={styles.toolIcon}
-              />
-              <View style={styles.toolDivider} />
-              <Feather
-                name="align-left"
-                size={18}
-                color="#1E1E2D"
-                style={styles.toolIcon}
-              />
-              <Feather
-                name="link"
-                size={18}
-                color="#1E1E2D"
-                style={styles.toolIcon}
-              />
-            </View>
-
+          <Text style={[styles.label, { color: theme.textPrimary }]}>
+            Content
+          </Text>
+          <View
+            style={[
+              styles.contentContainer,
+              {
+                backgroundColor: theme.cardBackground,
+                borderColor: theme.borderColor,
+              },
+            ]}
+          >
             <TextInput
-              style={styles.contentInput}
+              style={[styles.contentInput, { color: theme.textPrimary }]}
               placeholder="Write your post content here..."
-              placeholderTextColor="#A0A0AB"
+              placeholderTextColor={theme.placeholder}
               multiline
               textAlignVertical="top"
               value={content}
               onChangeText={setContent}
             />
-            <Text style={styles.wordCount}>{wordCount} words</Text>
+            <Text style={[styles.wordCount, { color: theme.textSecondary }]}>
+              {wordCount} words
+            </Text>
           </View>
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Category</Text>
+          <Text style={[styles.label, { color: theme.textPrimary }]}>
+            Category
+          </Text>
           <View style={styles.categoryPickerRow}>
             {CATEGORIES.map((cat) => {
               const isActive = cat === category;
@@ -198,14 +225,22 @@ export default function CreatePostScreen() {
                   key={cat}
                   style={[
                     styles.categoryChip,
-                    isActive && styles.activeCategoryChip,
+                    {
+                      backgroundColor: theme.cardBackground,
+                      borderColor: theme.borderColor,
+                    },
+                    isActive && {
+                      backgroundColor: theme.accentBackground,
+                      borderColor: theme.accent,
+                    },
                   ]}
                   onPress={() => setCategory(cat)}
                 >
                   <Text
                     style={[
                       styles.categoryChipText,
-                      isActive && styles.activeCategoryChipText,
+                      { color: theme.textSecondary },
+                      isActive && { color: theme.accent, fontWeight: "bold" },
                     ]}
                   >
                     {cat}
@@ -217,42 +252,109 @@ export default function CreatePostScreen() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Featured Image (Optional)</Text>
-          <TouchableOpacity
-            style={styles.imageUploadBox}
-            onPress={pickImage}
-            activeOpacity={0.7}
+          <Text style={[styles.label, { color: theme.textPrimary }]}>
+            Featured Image (Optional)
+          </Text>
+          <View
+            style={[
+              styles.imageUploadBox,
+              {
+                backgroundColor: theme.inputBackground,
+                borderColor: theme.borderColor,
+              },
+            ]}
           >
             {imageUri ? (
-              <Image source={{ uri: imageUri }} style={styles.uploadedImage} />
-            ) : (
-              <>
-                <Feather
-                  name="upload"
-                  size={32}
-                  color="#6C5CE7"
-                  style={{ marginBottom: 12 }}
+              <View
+                style={{ width: "100%", height: "100%", position: "relative" }}
+              >
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.uploadedImage}
                 />
-                <Text style={styles.uploadTitle}>Upload an image</Text>
-                <Text style={styles.uploadSubtitle}>PNG, JPG up to 5MB</Text>
-                <Text style={styles.uploadSubtitle}>
-                  Recommended: 1200 x 800px
-                </Text>
-              </>
+                <TouchableOpacity
+                  style={styles.removeImageButton}
+                  onPress={() => setImageUri(null)}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="x" size={20} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.uploadOptionsContainer}>
+                <TouchableOpacity
+                  onPress={openGallery}
+                  style={styles.uploadOptionButton}
+                  activeOpacity={0.7}
+                >
+                  <Feather
+                    name="image"
+                    size={32}
+                    color={theme.accent}
+                    style={{ marginBottom: 8 }}
+                  />
+                  <Text
+                    style={[styles.uploadTitle, { color: theme.textPrimary }]}
+                  >
+                    Gallery
+                  </Text>
+                  <Text
+                    style={[
+                      styles.uploadSubtitle,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Upload photo
+                  </Text>
+                </TouchableOpacity>
+
+                <View
+                  style={[
+                    styles.verticalDivider,
+                    { backgroundColor: theme.borderColor },
+                  ]}
+                />
+
+                <TouchableOpacity
+                  onPress={openCamera}
+                  style={styles.uploadOptionButton}
+                  activeOpacity={0.7}
+                >
+                  <Feather
+                    name="camera"
+                    size={32}
+                    color={theme.accent}
+                    style={{ marginBottom: 8 }}
+                  />
+                  <Text
+                    style={[styles.uploadTitle, { color: theme.textPrimary }]}
+                  >
+                    Camera
+                  </Text>
+                  <Text
+                    style={[
+                      styles.uploadSubtitle,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Take photo
+                  </Text>
+                </TouchableOpacity>
+              </View>
             )}
-          </TouchableOpacity>
+          </View>
         </View>
 
         {isSubmitting ? (
           <ActivityIndicator
             size="large"
-            color="#6C5CE7"
+            color={theme.accent}
             style={{ marginTop: 20 }}
           />
         ) : (
           <View style={styles.actionsContainer}>
             <TouchableOpacity
-              style={styles.publishButton}
+              style={[styles.publishButton, { backgroundColor: theme.accent }]}
               onPress={() => handleSave("published")}
             >
               <Text style={styles.publishButtonText}>Publish</Text>
@@ -265,14 +367,22 @@ export default function CreatePostScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.draftButton}
+              style={[
+                styles.draftButton,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.accent,
+                },
+              ]}
               onPress={() => handleSave("draft")}
             >
-              <Text style={styles.draftButtonText}>Save Draft</Text>
+              <Text style={[styles.draftButtonText, { color: theme.accent }]}>
+                Save Draft
+              </Text>
               <Feather
                 name="save"
                 size={18}
-                color="#6C5CE7"
+                color={theme.accent}
                 style={{ marginLeft: 8 }}
               />
             </TouchableOpacity>
@@ -284,10 +394,7 @@ export default function CreatePostScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -295,160 +402,86 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
   },
-  cancelText: {
-    fontSize: 16,
-    color: "#7C7C8A",
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#1E1E2D",
-  },
-  scrollContent: {
-    padding: 24,
-    paddingBottom: 100,
-  },
-  inputGroup: {
-    marginBottom: 24,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#1E1E2D",
-    marginBottom: 8,
-  },
-  titleInputContainer: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E5EA",
-    paddingBottom: 8,
-  },
-  titleInput: {
-    fontSize: 16,
-    color: "#1E1E2D",
-  },
-  counterText: {
-    fontSize: 12,
-    color: "#A0A0AB",
-    textAlign: "right",
-    marginTop: 8,
-  },
-  contentContainer: {
-    borderWidth: 1,
-    borderColor: "#E5E5EA",
-    borderRadius: 12,
-    backgroundColor: "#FAFAFC",
-    overflow: "hidden",
-  },
-  toolbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E5EA",
-    backgroundColor: "#FFF",
-  },
-  toolIcon: {
-    marginRight: 16,
-  },
-  toolDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: "#E5E5EA",
-    marginRight: 16,
-  },
-  contentInput: {
-    height: 150,
-    padding: 16,
-    fontSize: 15,
-    color: "#1E1E2D",
-  },
-  wordCount: {
-    fontSize: 12,
-    color: "#A0A0AB",
-    textAlign: "right",
-    padding: 12,
-  },
+  cancelText: { fontSize: 16 },
+  headerTitle: { fontSize: 18, fontWeight: "bold" },
+  scrollContent: { padding: 24, paddingBottom: 100 },
+  inputGroup: { marginBottom: 24 },
+  label: { fontSize: 16, fontWeight: "bold", marginBottom: 8 },
+  titleInputContainer: { borderBottomWidth: 1, paddingBottom: 8 },
+  titleInput: { fontSize: 16, padding: 0 },
+  counterText: { fontSize: 12, textAlign: "right", marginTop: 8 },
+  contentContainer: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
+  contentInput: { height: 180, padding: 16, fontSize: 15 },
+  wordCount: { fontSize: 12, textAlign: "right", padding: 12 },
   imageUploadBox: {
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderStyle: "dashed",
     borderRadius: 16,
     height: 180,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#FAFAFC",
     overflow: "hidden",
   },
-  categoryPickerRow: {
+  uploadOptionsContainer: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    width: "100%",
+    height: "100%",
   },
+  uploadOptionButton: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  verticalDivider: {
+    width: 1,
+    height: "60%",
+    alignSelf: "center",
+  },
+
+  removeImageButton: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 10,
+  },
+  categoryPickerRow: { flexDirection: "row", flexWrap: "wrap" },
   categoryChip: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     marginRight: 10,
     marginBottom: 10,
-    backgroundColor: "#fff",
   },
-  activeCategoryChip: { borderColor: "#6C5CE7", backgroundColor: "#F3F0FF" },
-  categoryChipText: { fontSize: 14, color: "#7C7C8A", fontWeight: "500" },
-  activeCategoryChipText: { color: "#6C5CE7", fontWeight: "bold" },
-  uploadedImage: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "cover",
-  },
-  uploadTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#1E1E2D",
-    marginBottom: 4,
-  },
-  uploadSubtitle: {
-    fontSize: 12,
-    color: "#7C7C8A",
-    marginTop: 2,
-  },
-  actionsContainer: {
-    marginTop: 10,
-  },
+  categoryChipText: { fontSize: 14, fontWeight: "500" },
+  uploadedImage: { width: "100%", height: "100%", resizeMode: "cover" },
+  uploadTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 4 },
+  uploadSubtitle: { fontSize: 12, marginTop: 2 },
+  actionsContainer: { marginTop: 10 },
   publishButton: {
     flexDirection: "row",
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
-    shadowColor: "#6C5CE7",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
     elevation: 4,
   },
-  publishButtonText: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
+  publishButtonText: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
   draftButton: {
     flexDirection: "row",
-    backgroundColor: "#FFF",
     borderWidth: 1,
-    borderColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
   },
-  draftButtonText: {
-    color: "#6C5CE7",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
+  draftButtonText: { fontSize: 16, fontWeight: "bold" },
 });

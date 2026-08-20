@@ -14,11 +14,16 @@ import { useRouter, useFocusEffect } from "expo-router";
 import { userService } from "../../src/services/userService";
 import { postService } from "../../src/services/postService";
 import { PostThumbnail } from "../../src/components/post-thumbnail";
+import { useTheme } from "../../src/context/ThemeContext";
 
 const FILTERS = ["All", "Published", "Draft"];
 
+const DEFAULT_IMAGE_URL =
+  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSx6oWIdqnHwTJaNc2mIiCW22zM9vZJYAA4JVPddObBwQ&s=10";
+
 export default function MyPostsScreen() {
   const router = useRouter();
+  const { theme } = useTheme();
   const [activeFilter, setActiveFilter] = useState("All");
   const [posts, setPosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -114,10 +119,16 @@ export default function MyPostsScreen() {
         activeOpacity={0.7}
         onPress={() => router.push(`/post/${item.id}` as any)}
       >
-        <PostThumbnail uri={item.featured_image_url} style={styles.postImage} />
+        <PostThumbnail
+          uri={item.featured_image_url || DEFAULT_IMAGE_URL}
+          style={styles.postImage}
+        />
 
         <View style={styles.postContent}>
-          <Text style={styles.postTitle} numberOfLines={2}>
+          <Text
+            style={[styles.postTitle, { color: theme.textPrimary }]}
+            numberOfLines={2}
+          >
             {item.title}
           </Text>
 
@@ -125,15 +136,15 @@ export default function MyPostsScreen() {
             <View
               style={[
                 styles.badge,
-                isPublished ? styles.badgePublished : styles.badgeDraft,
+                isPublished
+                  ? { backgroundColor: "rgba(39, 174, 96, 0.15)" }
+                  : { backgroundColor: "rgba(243, 156, 18, 0.15)" },
               ]}
             >
               <Text
                 style={[
                   styles.badgeText,
-                  isPublished
-                    ? styles.badgeTextPublished
-                    : styles.badgeTextDraft,
+                  isPublished ? { color: "#27AE60" } : { color: "#F39C12" },
                 ]}
               >
                 {isPublished ? "Published" : "Draft"}
@@ -141,7 +152,9 @@ export default function MyPostsScreen() {
             </View>
           </View>
 
-          <Text style={styles.postDate}>{formatDate(item.created_at)}</Text>
+          <Text style={[styles.postDate, { color: theme.textSecondary }]}>
+            {formatDate(item.created_at)}
+          </Text>
         </View>
 
         <TouchableOpacity
@@ -149,22 +162,27 @@ export default function MyPostsScreen() {
           hitSlop={15}
           onPress={() => handlePostOptions(item)}
         >
-          <Feather name="more-horizontal" size={20} color="#7C7C8A" />
+          <Feather name="more-horizontal" size={20} color={theme.iconColor} />
         </TouchableOpacity>
       </TouchableOpacity>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={["top"]}
+    >
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.replace("/(tabs)")}
           hitSlop={10}
         >
-          <Feather name="arrow-left" size={24} color="#1E1E2D" />
+          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Posts</Text>
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          My Posts
+        </Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -174,11 +192,24 @@ export default function MyPostsScreen() {
           return (
             <TouchableOpacity
               key={filter}
-              style={[styles.filterChip, isActive && styles.activeFilterChip]}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+                isActive && {
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
+                },
+              ]}
               onPress={() => setActiveFilter(filter)}
             >
               <Text
-                style={[styles.filterText, isActive && styles.activeFilterText]}
+                style={[
+                  styles.filterText,
+                  { color: isActive ? "#FFF" : theme.textSecondary },
+                ]}
               >
                 {filter}
               </Text>
@@ -189,7 +220,7 @@ export default function MyPostsScreen() {
 
       {isLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#6C5CE7" />
+          <ActivityIndicator size="large" color={theme.accent} />
         </View>
       ) : (
         <FlatList
@@ -202,7 +233,7 @@ export default function MyPostsScreen() {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 No {activeFilter !== "All" ? activeFilter.toLowerCase() : ""}{" "}
                 posts found.
               </Text>
@@ -215,7 +246,7 @@ export default function MyPostsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFF" },
+  container: { flex: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     flexDirection: "row",
@@ -224,7 +255,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold", color: "#1E1E2D" },
+  headerTitle: { fontSize: 18, fontWeight: "bold" },
   headerSpacer: { width: 22 },
   filtersContainer: {
     flexDirection: "row",
@@ -238,30 +269,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E5E5EA",
-    backgroundColor: "#FFF",
     marginRight: 8,
   },
-  activeFilterChip: { backgroundColor: "#6C5CE7", borderColor: "#6C5CE7" },
-  filterText: { fontSize: 14, fontWeight: "600", color: "#7C7C8A" },
-  activeFilterText: { color: "#FFF" },
+  filterText: { fontSize: 14, fontWeight: "600" },
   listContent: { paddingHorizontal: 20, paddingBottom: 40 },
   postCard: {
     flexDirection: "row",
     alignItems: "flex-start",
     marginBottom: 24,
   },
-  postImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 16,
-    backgroundColor: "#F3F4F6",
-  },
+  postImage: { width: 80, height: 80, borderRadius: 16 },
   postContent: { flex: 1, marginLeft: 16, justifyContent: "space-between" },
   postTitle: {
     fontSize: 15,
     fontWeight: "bold",
-    color: "#1E1E2D",
     lineHeight: 20,
   },
   badge: {
@@ -271,13 +292,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 6,
   },
-  badgePublished: { backgroundColor: "#EAFAF1" },
-  badgeDraft: { backgroundColor: "#FEF5E7" },
   badgeText: { fontSize: 12, fontWeight: "bold" },
-  badgeTextPublished: { color: "#27AE60" },
-  badgeTextDraft: { color: "#E67E22" },
-  postDate: { fontSize: 12, color: "#A0A0AB" },
+  postDate: { fontSize: 12 },
   moreButton: { paddingLeft: 10, paddingBottom: 10 },
   emptyContainer: { padding: 40, alignItems: "center" },
-  emptyText: { fontSize: 15, color: "#A0A0AB", textAlign: "center" },
+  emptyText: { fontSize: 15, textAlign: "center" },
 });

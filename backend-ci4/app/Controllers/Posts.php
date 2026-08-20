@@ -10,6 +10,8 @@ class Posts extends BaseController
     public function index()
     {
         $model = new PostModel();
+        $model->select('posts.*, user_profiles.display_name as author_name')
+            ->join('user_profiles', 'user_profiles.user_id = posts.user_id', 'left');
         $search = $this->request->getGet('q');
         $category = $this->request->getGet('category');
         // Only show published posts for public access
@@ -35,6 +37,10 @@ class Posts extends BaseController
                 $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
             }
         }
+        unset($post);
+
+        // نضيف عدد اللايكات + is_voted + is_saved لكل بوست بالقائمة
+        $this->attachVoteAndSaveMeta($posts);
 
         // Return the paginated response with meta and links
         return $this->response->setStatusCode(200)->setJSON([
@@ -53,7 +59,7 @@ class Posts extends BaseController
         ]);
     }
     //post details (public)
-    public function show($id)
+    public function show(int $id)
     {
         $model = new PostModel();
         $post = $model->find($id);
@@ -72,6 +78,12 @@ class Posts extends BaseController
         if (!empty($post['featured_image'])) {
             $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
         }
+
+        // نضيف عدد اللايكات + is_voted + is_saved لهاد البوست الواحد
+        // (الميثود بتشتغل على array، فبنغلفه بمصفوفة مؤقتة ثم نرجعه لعنصر واحد)
+        $postsWrapper = [$post];
+        $this->attachVoteAndSaveMeta($postsWrapper);
+        $post = $postsWrapper[0];
 
         return $this->sendResponse($post, 'Post retrieved successfully.');
     }
@@ -144,7 +156,7 @@ class Posts extends BaseController
         return $this->sendResponse($responseData, 'Post created successfully.', 201);
     }
     //edit post (owner only)
-    public function update($id)
+    public function update(int $id)
     {
         $model = new PostModel();
         $post = $model->find($id);
@@ -198,7 +210,7 @@ class Posts extends BaseController
         return $this->sendResponse(['id' => $id], 'Post updated successfully.');
     }
     //delete post (owner only)
-    public function delete($id)
+    public function delete(int $id)
     {
         $model = new PostModel();
         $post = $model->find($id);
@@ -238,11 +250,14 @@ class Posts extends BaseController
                 $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
             }
         }
+        unset($post);
+
+        $this->attachVoteAndSaveMeta($posts);
 
         return $this->sendResponse($posts, 'My posts retrieved successfully.');
     }
     //get user posts by id (public)
-    public function getUserPosts($userId)
+    public function getUserPosts(int $userId)
     {
         $model = new PostModel();
         //get all published posts for the given user
@@ -256,7 +271,57 @@ class Posts extends BaseController
                 $post['featured_image_url'] = base_url('uploads/posts/' . $post['featured_image']);
             }
         }
+        unset($post);
+
+        $this->attachVoteAndSaveMeta($posts);
 
         return $this->sendResponse($posts, 'User posts retrieved successfully.');
+    }
+
+    private function attachVoteAndSaveMeta(array &$posts)
+    {
+        if (empty($posts)) {
+            return;
+        }
+
+        $postIds = array_column($posts, 'id');
+        $userId = $this->getUserIdFromToken();
+        $db = \Config\Database::connect();
+        $voteCounts = $db->table('votes')
+            ->select('post_id, COUNT(*) as votes_count')
+            ->whereIn('post_id', $postIds)
+            ->groupBy('post_id')
+            ->get()
+            ->getResultArray();
+
+        $voteCountsMap = array_column($voteCounts, 'votes_count', 'post_id');
+
+        $votedPostIds = [];
+        $savedPostIds = [];
+
+        if ($userId) {
+            $votedRows = $db->table('votes')
+                ->select('post_id')
+                ->where('user_id', $userId)
+                ->whereIn('post_id', $postIds)
+                ->get()
+                ->getResultArray();
+            $votedPostIds = array_column($votedRows, 'post_id');
+
+            $savedRows = $db->table('saved_posts')
+                ->select('post_id')
+                ->where('user_id', $userId)
+                ->whereIn('post_id', $postIds)
+                ->get()
+                ->getResultArray();
+            $savedPostIds = array_column($savedRows, 'post_id');
+        }
+
+        foreach ($posts as &$post) {
+            $post['votes_count'] = (int) ($voteCountsMap[$post['id']] ?? 0);
+            $post['is_voted']    = in_array($post['id'], $votedPostIds);
+            $post['is_saved']    = in_array($post['id'], $savedPostIds);
+        }
+        unset($post);
     }
 }

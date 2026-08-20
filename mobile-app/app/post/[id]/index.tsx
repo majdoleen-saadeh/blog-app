@@ -15,10 +15,15 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { postService } from "../../../src/services/postService";
 import { userService } from "../../../src/services/userService";
 import { PostThumbnail } from "../../../src/components/post-thumbnail";
+import { useTheme } from "../../../src/context/ThemeContext";
+
+const DEFAULT_IMAGE_URL =
+  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSx6oWIdqnHwTJaNc2mIiCW22zM9vZJYAA4JVPddObBwQ&s=10";
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { theme } = useTheme();
 
   const [post, setPost] = useState<any>(null);
   const [author, setAuthor] = useState<{ name: string; image?: string }>({
@@ -27,17 +32,50 @@ export default function PostDetailScreen() {
   const [commentsCount, setCommentsCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
-  // اللايك محلي بس (الباك إند لهسا ما فيه نظام لايكات)
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
 
-  const toggleLike = () => {
-    setIsLiked((prev) => {
-      const next = !prev;
-      setLikesCount((count) => (next ? count + 1 : Math.max(0, count - 1)));
-      return next;
-    });
+  const handleToggleLike = async () => {
+    const previousIsLiked = isLiked;
+    const previousLikesCount = likesCount;
+
+    setIsLiked(!previousIsLiked);
+    setLikesCount(
+      previousIsLiked
+        ? Math.max(0, previousLikesCount - 1)
+        : previousLikesCount + 1,
+    );
+
+    try {
+      const response = await postService.toggleVote(Number(id));
+      const responseData = response?.data || response;
+
+      if (responseData) {
+        setIsLiked(responseData.is_voted);
+        setLikesCount(responseData.votes_count);
+      }
+    } catch (error) {
+      console.error("Error toggling like:", error);
+      setIsLiked(previousIsLiked);
+      setLikesCount(previousLikesCount);
+    }
+  };
+
+  const handleToggleSave = async () => {
+    const previousIsBookmarked = isBookmarked;
+    setIsBookmarked(!previousIsBookmarked);
+
+    try {
+      const response = await postService.toggleSave(Number(id));
+      const responseData = response?.data || response;
+      if (responseData) {
+        setIsBookmarked(responseData.is_saved);
+      }
+    } catch (error) {
+      console.error("Error toggling save:", error);
+      setIsBookmarked(previousIsBookmarked);
+    }
   };
 
   const loadPost = useCallback(async () => {
@@ -47,6 +85,10 @@ export default function PostDetailScreen() {
       const response = await postService.getPostById(Number(id));
       const postData = response?.data || response;
       setPost(postData);
+
+      if (postData?.is_saved !== undefined) {
+        setIsBookmarked(postData.is_saved);
+      }
 
       if (postData?.user_id) {
         try {
@@ -69,6 +111,17 @@ export default function PostDetailScreen() {
         setCommentsCount(commentsList.length || 0);
       } catch (error) {
         console.error("Error fetching comments count:", error);
+      }
+
+      try {
+        const votesRes = await postService.getVotes(Number(id));
+        const votesData = votesRes?.data || votesRes;
+        if (votesData) {
+          setIsLiked(votesData.is_voted);
+          setLikesCount(votesData.votes_count);
+        }
+      } catch (error) {
+        console.error("Error fetching votes:", error);
       }
     } catch (error) {
       console.error("Error fetching post:", error);
@@ -95,9 +148,11 @@ export default function PostDetailScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#6C5CE7" />
+          <ActivityIndicator size="large" color={theme.accent} />
         </View>
       </SafeAreaView>
     );
@@ -105,20 +160,27 @@ export default function PostDetailScreen() {
 
   if (!post) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
         <View style={styles.center}>
-          <Text style={styles.errorText}>Post not found.</Text>
+          <Text style={[styles.errorText, { color: theme.textSecondary }]}>
+            Post not found.
+          </Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={["top", "left", "right"]}
+    >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={22} color="#1E1E2D" />
+          <Feather name="arrow-left" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -126,18 +188,28 @@ export default function PostDetailScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <PostThumbnail uri={post.featured_image_url} style={styles.heroImage} />
+        <PostThumbnail
+          uri={post.featured_image_url || DEFAULT_IMAGE_URL}
+          style={styles.heroImage}
+        />
 
         <View style={styles.body}>
           {!!post.category && (
             <View style={styles.metaRow}>
-              <View style={styles.categoryBadge}>
+              <View
+                style={[
+                  styles.categoryBadge,
+                  { backgroundColor: theme.accent },
+                ]}
+              >
                 <Text style={styles.categoryBadgeText}>{post.category}</Text>
               </View>
             </View>
           )}
 
-          <Text style={styles.title}>{post.title}</Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            {post.title}
+          </Text>
 
           <View style={styles.authorRow}>
             <Image
@@ -147,11 +219,16 @@ export default function PostDetailScreen() {
                   "https://ui-avatars.com/api/?name=" +
                     encodeURIComponent(author.name),
               }}
-              style={styles.authorAvatar}
+              style={[
+                styles.authorAvatar,
+                { backgroundColor: theme.cardBackground },
+              ]}
             />
             <View>
-              <Text style={styles.authorName}>{author.name}</Text>
-              <Text style={styles.postMeta}>
+              <Text style={[styles.authorName, { color: theme.textPrimary }]}>
+                {author.name}
+              </Text>
+              <Text style={[styles.postMeta, { color: theme.textSecondary }]}>
                 {post.created_at
                   ? new Date(post.created_at).toLocaleDateString()
                   : ""}
@@ -159,42 +236,52 @@ export default function PostDetailScreen() {
             </View>
           </View>
 
-          <Text style={styles.postBody}>{post.body}</Text>
+          <Text style={[styles.postBody, { color: theme.textSecondary }]}>
+            {post.body}
+          </Text>
         </View>
       </ScrollView>
 
-      {/* Bottom Action Bar */}
-      <View style={styles.actionBar}>
-        <TouchableOpacity style={styles.actionItem} onPress={toggleLike}>
+      <View
+        style={[
+          styles.actionBar,
+          {
+            backgroundColor: theme.background,
+            borderTopColor: theme.borderColor,
+          },
+        ]}
+      >
+        <TouchableOpacity style={styles.actionItem} onPress={handleToggleLike}>
           <Ionicons
             name={isLiked ? "heart" : "heart-outline"}
             size={23}
-            color={isLiked ? "#E74C3C" : "#7C7C8A"}
+            color={isLiked ? "#E74C3C" : theme.iconColor}
           />
-          <Text style={styles.actionText}>{likesCount}</Text>
+          <Text style={[styles.actionText, { color: theme.textSecondary }]}>
+            {likesCount}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.actionItem}
           onPress={() => router.push(`/post/${id}/comments` as any)}
         >
-          <Feather name="message-circle" size={22} color="#7C7C8A" />
-          <Text style={styles.actionText}>{commentsCount}</Text>
+          <Feather name="message-circle" size={22} color={theme.iconColor} />
+          <Text style={[styles.actionText, { color: theme.textSecondary }]}>
+            {commentsCount}
+          </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.actionItem}
-          onPress={() => setIsBookmarked((prev) => !prev)}
-        >
+        <TouchableOpacity style={styles.actionItem} onPress={handleToggleSave}>
           <Feather
             name="bookmark"
             size={22}
-            color={isBookmarked ? "#6C5CE7" : "#7C7C8A"}
+            color={isBookmarked ? theme.accent : theme.iconColor}
           />
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionItem} onPress={onShare}>
-          <Feather name="share" size={22} color="#7C7C8A" />
+          <Feather name="share" size={22} color={theme.iconColor} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -202,9 +289,9 @@ export default function PostDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  errorText: { fontSize: 16, color: "#7C7C8A" },
+  errorText: { fontSize: 16 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -217,7 +304,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 24, paddingTop: 20 },
   metaRow: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
   categoryBadge: {
-    backgroundColor: "#6C5CE7",
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 6,
@@ -226,7 +312,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#1E1E2D",
     lineHeight: 32,
     marginBottom: 18,
   },
@@ -240,19 +325,17 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     marginRight: 12,
-    backgroundColor: "#F3F0FF",
   },
-  authorName: { fontSize: 14, fontWeight: "bold", color: "#1E1E2D" },
-  postMeta: { fontSize: 12, color: "#A0A0AB", marginTop: 2 },
-  postBody: { fontSize: 15, lineHeight: 24, color: "#4A4A5A" },
+  authorName: { fontSize: 14, fontWeight: "bold" },
+  postMeta: { fontSize: 12, marginTop: 2 },
+  postBody: { fontSize: 15, lineHeight: 24 },
   actionBar: {
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
   },
   actionItem: { flexDirection: "row", alignItems: "center" },
-  actionText: { marginLeft: 6, fontSize: 14, color: "#7C7C8A" },
+  actionText: { marginLeft: 6, fontSize: 14 },
 });
