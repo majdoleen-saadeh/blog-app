@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import * as SecureStore from "expo-secure-store";
-import { Alert } from "react-native";
 import { authService } from "../services/authServices";
 
 interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
+  loginAsGuest: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -14,6 +14,7 @@ const AuthContext = createContext<AuthContextType>({
   token: null,
   isLoading: true,
   login: async () => false,
+  loginAsGuest: async () => {},
   logout: async () => {},
 });
 
@@ -56,17 +57,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return false;
     } catch (error) {
-     // console.error("Login error:", error);
+      // console.error("Login error:", error);
       return false;
+    }
+  };
+  const loginAsGuest = async () => {
+    try {
+      await SecureStore.setItemAsync("user_token", "GUEST");
+      setToken("GUEST");
+    } catch (error) {
+      console.error("Failed to set guest token", error);
     }
   };
 
   // logout function that clears the token from SecureStore and state
   const logout = async () => {
     try {
-      await authService.logout();
+      if (token && token !== "GUEST") {
+        await authService.logout();
+      }
     } catch (e) {
-     // console.error("Logout API error", e);
+      // console.error("Logout API error", e);
     } finally {
       await SecureStore.deleteItemAsync("user_token");
       setToken(null);
@@ -74,10 +85,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   return (
-    <AuthContext.Provider value={{ token, isLoading, login, logout }}>
+    <AuthContext.Provider
+      value={{ token, isLoading, login, loginAsGuest, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
-// custom hook to use the AuthContext
+
 export const useAuth = () => useContext(AuthContext);

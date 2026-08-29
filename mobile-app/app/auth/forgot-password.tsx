@@ -2,11 +2,11 @@ import React, { useState } from "react";
 import {
   View,
   TextInput,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Alert,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -27,9 +27,14 @@ export default function ForgotPasswordScreen() {
 
     try {
       setIsLoading(true);
+      const formData = new FormData();
+      formData.append("email", email);
 
-      await api.post("/auth/forgot-password", { email });
-
+      await api.post("/auth/forgot-password", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
       Alert.alert(
         "Code Sent",
         "We have sent a verification code to your email.",
@@ -45,7 +50,6 @@ export default function ForgotPasswordScreen() {
         ],
       );
     } catch (error: any) {
-      //console.error("Forgot password error:", error);
       Alert.alert(
         "Error",
         error.response?.data?.message || "Something went wrong",
@@ -68,8 +72,8 @@ export default function ForgotPasswordScreen() {
           Forgot Password?
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          No worries! Enter your email and we&apos;ll send you a link to reset
-          your password.
+          No worries! Enter your email and we'll send you a link to reset your
+          password.
         </Text>
       </View>
 
@@ -102,7 +106,11 @@ export default function ForgotPasswordScreen() {
         </View>
 
         <TouchableOpacity
-          style={[styles.primaryButton, isLoading && { opacity: 0.7 }]}
+          style={[
+            styles.primaryButton,
+            { backgroundColor: theme.accent, shadowColor: theme.accent },
+            isLoading && { opacity: 0.7 },
+          ]}
           onPress={handleSendResetLink}
           disabled={isLoading}
         >
@@ -118,7 +126,6 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
     paddingHorizontal: 24,
     justifyContent: "center",
   },
@@ -135,12 +142,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 12,
   },
   subtitle: {
     fontSize: 14,
-    color: "#7C7C8A",
     textAlign: "center",
     lineHeight: 20,
     paddingHorizontal: 10,
@@ -152,12 +157,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     marginBottom: 24,
-    backgroundColor: "#FAFAFC",
   },
   inputIcon: {
     marginRight: 12,
@@ -165,15 +168,12 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: "#1E1E2D",
   },
   primaryButton: {
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#6C5CE7",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

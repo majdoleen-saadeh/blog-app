@@ -118,7 +118,7 @@ _modules/*
 *.sublime-project
 .phpintel
 /api/
-
+public/
 # Visual Studio Code
 .vscode/
 

@@ -1,17 +1,21 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
-  ImageBackground,
   ActivityIndicator,
   Modal,
   Animated,
   Dimensions,
   FlatList,
+  TextInput,
+  Keyboard,
+  Alert,
+  LogBox,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { Carousel } from "react-native-reanimated-carousel";
@@ -20,6 +24,26 @@ import { userService } from "../../src/services/userService";
 import { timeAgo } from "../../src/utils/time";
 import { PostThumbnail } from "../../src/components/post-thumbnail";
 import { useTheme } from "../../src/context/ThemeContext";
+import { useAuth } from "../../src/context/AuthContext";
+import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+LogBox.ignoreLogs([
+  "Notifications",
+  "expo-notifications",
+  "Constants.manifest",
+  "Call to function 'ExpoNotifications.scheduleNotificationAsync'",
+]);
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 const categories = [
   "All",
@@ -58,18 +82,22 @@ async function resolveAuthorName(userId: string | number): Promise<string> {
       userNameCache[key] = name;
       return name;
     }
-  } catch (error) {
-    console.error(`Error fetching user ${userId}:`, error);
-  }
+  } catch (error) {}
   return "Unknown Author";
 }
 
 export default function HomeScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+
+  const { token, logout } = useAuth();
+  const isGuest = token === "GUEST";
   const [activeCategory, setActiveCategory] = useState("All");
   const [posts, setPosts] = useState<any[]>([]);
-  const [userName, setUserName] = useState("");
+  const [userName, setUserName] = useState(isGuest ? "Guest" : "");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -80,6 +108,69 @@ export default function HomeScreen() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
+
+  const isSearchActive = isSearchFocused || searchQuery.length > 0;
+
+  useEffect(() => {
+    const sendTestNotification = async () => {
+      try {
+        const lastNotifiedToken =
+          await AsyncStorage.getItem("lastNotifiedToken");
+
+        if (lastNotifiedToken !== token) {
+          const { status } = await Notifications.requestPermissionsAsync();
+          if (status === "granted") {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: "BlogHub! 👋",
+                body: "New post here!",
+                sound: true,
+              },
+              trigger: null,
+            });
+            await AsyncStorage.setItem("lastNotifiedToken", token || "GUEST");
+          }
+        }
+      } catch (error) {}
+    };
+
+    if (token) {
+      sendTestNotification();
+    }
+  }, [token]);
+
+  const filteredPosts = posts.filter((post) => {
+    if (!searchQuery) return true;
+    const titleMatch = post.title
+      ?.toLowerCase()
+      .includes(searchQuery.toLowerCase());
+    const authorMatch = post.author_name
+      ?.toLowerCase()
+      .includes(searchQuery.toLowerCase());
+    return titleMatch || authorMatch;
+  });
+
+  const handleProtectedAction = (action: () => void) => {
+    if (isGuest) {
+      Alert.alert(
+        "Login Required",
+        "Please log in to interact with posts and view details.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Log In",
+            style: "default",
+            onPress: async () => {
+              if (logout) await logout();
+              router.replace("/auth/login");
+            },
+          },
+        ],
+      );
+    } else {
+      action();
+    }
+  };
 
   const openMenu = () => {
     setIsMenuOpen(true);
@@ -114,15 +205,18 @@ export default function HomeScreen() {
 
   const navigateTo = (path: any) => {
     closeMenu();
-    router.push(path);
+
+    handleProtectedAction(() => {
+      router.push(path);
+    });
   };
 
   useFocusEffect(
     useCallback(() => {
-      fetchUserData();
+      if (!isGuest) fetchUserData();
       setHasMore(true);
       fetchPosts(activeCategory === "All" ? undefined : activeCategory, 1);
-    }, [activeCategory]),
+    }, [activeCategory, isGuest]),
   );
 
   const fetchUserData = async () => {
@@ -136,9 +230,7 @@ export default function HomeScreen() {
         )[0];
         setUserName(firstName);
       }
-    } catch (error) {
-      // console.error("Error fetching user data:", error);
-    }
+    } catch (error) {}
   };
 
   const handleToggleSaveFromHome = async (postId: number) => {
@@ -151,10 +243,27 @@ export default function HomeScreen() {
     try {
       await postService.toggleSave(postId);
     } catch (error) {
-      console.error("Error toggling save from home:", error);
       setPosts((currentPosts) =>
         currentPosts.map((p) =>
           p.id === postId ? { ...p, is_saved: !p.is_saved } : p,
+        ),
+      );
+    }
+  };
+
+  const handleToggleLikeFromHome = async (postId: number) => {
+    setPosts((currentPosts) =>
+      currentPosts.map((p) =>
+        p.id === postId ? { ...p, is_voted: !p.is_voted } : p,
+      ),
+    );
+
+    try {
+      await postService.toggleVote(postId);
+    } catch (error) {
+      setPosts((currentPosts) =>
+        currentPosts.map((p) =>
+          p.id === postId ? { ...p, is_voted: !p.is_voted } : p,
         ),
       );
     }
@@ -253,7 +362,6 @@ export default function HomeScreen() {
         });
       }
     } catch (error) {
-      console.error("Error fetching posts:", error);
       setHasMore(false);
     } finally {
       setIsLoading(false);
@@ -270,129 +378,6 @@ export default function HomeScreen() {
     }
   };
 
-  const renderHeader = () => (
-    <View>
-      <View style={styles.greetingContainer}>
-        <Text style={[styles.greetingTitle, { color: theme.textPrimary }]}>
-          {getGreeting()}, {userName}!{" "}
-        </Text>
-        <Text style={[styles.greetingSubtitle, { color: theme.textSecondary }]}>
-          Here's what's happening today.
-        </Text>
-      </View>
-
-      {!isLoading && posts.length > 0 && (
-        <View style={{ marginVertical: 10 }}>
-          <TypedCarousel
-            loop
-            width={WINDOW_WIDTH}
-            height={240}
-            style={{ width: WINDOW_WIDTH, height: 240 }}
-            autoPlay={true}
-            autoPlayInterval={3500}
-            data={posts.slice(0, 5)}
-            scrollAnimationDuration={1000}
-            mode="parallax"
-            modeConfig={{
-              parallaxScrollingScale: 0.9,
-              parallaxScrollingOffset: 50,
-            }}
-            renderItem={({ item }: { item: any }) => (
-              <TouchableOpacity
-                activeOpacity={0.9}
-                style={styles.featuredContainer}
-                onPress={() => router.push(`/post/${item.id}` as any)}
-              >
-                <ImageBackground
-                  source={{ uri: item.featured_image_url || DEFAULT_IMAGE_URL }}
-                  style={styles.featuredImage}
-                  imageStyle={{ borderRadius: 16 }}
-                >
-                  <View style={styles.overlay} />
-                  <View style={styles.featuredBadge}>
-                    <Text style={styles.badgeText}>Featured</Text>
-                  </View>
-                  <View style={styles.featuredTextContainer}>
-                    <Text style={styles.featuredTitle} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.featuredSubtitle} numberOfLines={1}>
-                      {item.body}
-                    </Text>
-                  </View>
-                </ImageBackground>
-              </TouchableOpacity>
-            )}
-          />
-        </View>
-      )}
-
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Explore by category
-        </Text>
-      </View>
-
-      <View style={styles.categoriesList}>
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={categories}
-          keyExtractor={(item) => item}
-          renderItem={({ item: category }) => {
-            const isActive = category === activeCategory;
-            return (
-              <TouchableOpacity
-                style={[
-                  styles.categoryChip,
-                  {
-                    borderColor: theme.borderColor,
-                    backgroundColor: theme.cardBackground,
-                  },
-                  isActive && {
-                    borderColor: theme.accent,
-                    backgroundColor: theme.accentBackground,
-                  },
-                ]}
-                onPress={() => setActiveCategory(category)}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    { color: isActive ? theme.accent : theme.textSecondary },
-                  ]}
-                >
-                  {category}
-                </Text>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      </View>
-
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: theme.textPrimary,
-            marginHorizontal: 24,
-            marginBottom: 16,
-          },
-        ]}
-      >
-        Recent posts
-      </Text>
-
-      {isLoading && (
-        <ActivityIndicator
-          size="large"
-          color={theme.accent}
-          style={{ marginTop: 20 }}
-        />
-      )}
-    </View>
-  );
-
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -402,6 +387,7 @@ export default function HomeScreen() {
         transparent
         animationType="none"
         onRequestClose={closeMenu}
+        statusBarTranslucent={true}
       >
         <View style={StyleSheet.absoluteFill}>
           <Animated.View
@@ -420,10 +406,20 @@ export default function HomeScreen() {
               { width: DRAWER_WIDTH, transform: [{ translateX: slideAnim }] },
             ]}
           >
-            <SafeAreaView style={{ flex: 1 }}>
-              <View style={styles.drawerHeader}>
-                <View style={styles.drawerLogoCircle}>
-                  <Ionicons name="leaf" size={20} color={theme.accent} />
+            <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+              <View
+                style={[
+                  styles.drawerHeader,
+                  { borderBottomColor: theme.borderColor },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.drawerLogoMark,
+                    { backgroundColor: theme.accentBackground },
+                  ]}
+                >
+                  <Ionicons name="leaf" size={18} color={theme.accent} />
                 </View>
                 <Text
                   style={[styles.drawerAppName, { color: theme.textPrimary }]}
@@ -438,7 +434,7 @@ export default function HomeScreen() {
               >
                 <Feather
                   name="user"
-                  size={20}
+                  size={19}
                   color={theme.textPrimary}
                   style={styles.menuIcon}
                 />
@@ -453,7 +449,7 @@ export default function HomeScreen() {
               >
                 <Feather
                   name="pie-chart"
-                  size={20}
+                  size={19}
                   color={theme.textPrimary}
                   style={styles.menuIcon}
                 />
@@ -468,7 +464,7 @@ export default function HomeScreen() {
               >
                 <Feather
                   name="settings"
-                  size={20}
+                  size={19}
                   color={theme.textPrimary}
                   style={styles.menuIcon}
                 />
@@ -489,29 +485,231 @@ export default function HomeScreen() {
         <View style={styles.logoContainer}>
           <Ionicons
             name="leaf"
-            size={24}
+            size={20}
             color={theme.accent}
-            style={{ marginRight: 6 }}
+            style={{ marginRight: 5 }}
           />
           <Text style={[styles.logoText, { color: theme.textPrimary }]}>
             BlogHub
           </Text>
         </View>
 
-        <TouchableOpacity>
-          <Feather name="bell" size={24} color={theme.textPrimary} />
+        <TouchableOpacity
+          onPress={() =>
+            handleProtectedAction(() => router.push("/notifications" as any))
+          }
+        >
+          <Feather name="bell" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
       <FlatList
         style={{ flex: 1 }}
-        data={!isLoading ? posts.slice(5) : []}
+        data={!isLoading ? (searchQuery ? filteredPosts : posts.slice(5)) : []}
         keyExtractor={(item, index) =>
           item.id ? item.id.toString() : index.toString()
         }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        ListHeaderComponent={renderHeader}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View>
+            {!isSearchActive && (
+              <>
+                <View style={styles.greetingContainer}>
+                  <Text
+                    style={[
+                      styles.greetingKicker,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {getGreeting().toUpperCase()}
+                  </Text>
+                  <Text
+                    style={[styles.greetingTitle, { color: theme.textPrimary }]}
+                  >
+                    {userName || "there"}
+                  </Text>
+                </View>
+
+                {!isLoading && posts.length > 0 && (
+                  <View style={{ marginVertical: 6 }}>
+                    <TypedCarousel
+                      loop
+                      width={WINDOW_WIDTH}
+                      height={236}
+                      style={{ width: WINDOW_WIDTH, height: 236 }}
+                      autoPlay={true}
+                      autoPlayInterval={3500}
+                      data={posts.slice(0, 5)}
+                      scrollAnimationDuration={1000}
+                      mode="parallax"
+                      modeConfig={{
+                        parallaxScrollingScale: 0.9,
+                        parallaxScrollingOffset: 50,
+                      }}
+                      renderItem={({ item }: { item: any }) => (
+                        <TouchableOpacity
+                          activeOpacity={0.9}
+                          style={styles.featuredContainer}
+                          onPress={() =>
+                            handleProtectedAction(() =>
+                              router.push(`/post/${item.id}` as any),
+                            )
+                          }
+                        >
+                          <ExpoImage
+                            source={{
+                              uri: item.featured_image_url || DEFAULT_IMAGE_URL,
+                            }}
+                            style={[
+                              StyleSheet.absoluteFillObject,
+                              styles.featuredImageInner,
+                            ]}
+                            cachePolicy="memory-disk"
+                            contentFit="cover"
+                            transition={150}
+                          />
+                          <View style={styles.featuredImage}>
+                            <View style={styles.overlay} />
+                            <View style={styles.featuredBadge}>
+                              <Text style={styles.badgeText}>Featured</Text>
+                            </View>
+                            <View style={styles.featuredTextContainer}>
+                              <Text
+                                style={styles.featuredTitle}
+                                numberOfLines={2}
+                              >
+                                {item.title}
+                              </Text>
+                              <Text
+                                style={styles.featuredSubtitle}
+                                numberOfLines={1}
+                              >
+                                {item.body}
+                              </Text>
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+                      )}
+                    />
+                  </View>
+                )}
+              </>
+            )}
+
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                {isSearchActive ? "Search" : "Explore"}
+              </Text>
+
+              <View
+                style={[
+                  styles.compactSearchContainer,
+                  {
+                    borderBottomColor: isSearchFocused
+                      ? theme.accent
+                      : theme.borderColor,
+                    backgroundColor: theme.cardBackground,
+                  },
+                ]}
+              >
+                <Feather
+                  name="search"
+                  size={15}
+                  color={isSearchFocused ? theme.accent : theme.textSecondary}
+                  style={styles.searchIcon}
+                />
+                <TextInput
+                  style={[
+                    styles.compactSearchInput,
+                    { color: theme.textPrimary },
+                  ]}
+                  placeholder="Search..."
+                  placeholderTextColor={theme.placeholder}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setIsSearchFocused(false)}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSearchQuery("");
+                      Keyboard.dismiss();
+                    }}
+                    style={styles.clearIcon}
+                  >
+                    <Feather name="x" size={14} color={theme.textSecondary} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.categoriesList}>
+              <FlatList
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                data={categories}
+                keyExtractor={(item) => item}
+                renderItem={({ item: category }) => {
+                  const isActive = category === activeCategory;
+                  return (
+                    <TouchableOpacity
+                      style={styles.categoryTab}
+                      onPress={() => setActiveCategory(category)}
+                    >
+                      <Text
+                        style={[
+                          styles.categoryText,
+                          {
+                            color: isActive
+                              ? theme.accent
+                              : theme.textSecondary,
+                          },
+                        ]}
+                      >
+                        {category}
+                      </Text>
+                      <View
+                        style={[
+                          styles.categoryUnderline,
+                          {
+                            backgroundColor: isActive
+                              ? theme.accent
+                              : "transparent",
+                          },
+                        ]}
+                      />
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </View>
+
+            <Text
+              style={[
+                styles.sectionTitle,
+                {
+                  color: theme.textPrimary,
+                  marginHorizontal: 24,
+                  marginBottom: 14,
+                  fontSize: 16,
+                },
+              ]}
+            >
+              {searchQuery ? "Search Results" : "Recent posts"}
+            </Text>
+
+            {isLoading && (
+              <ActivityIndicator
+                size="large"
+                color={theme.accent}
+                style={{ marginTop: 20 }}
+              />
+            )}
+          </View>
+        }
         onEndReached={loadMorePosts}
         onEndReachedThreshold={0.5}
         renderItem={({ item }) => (
@@ -519,7 +717,11 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.postCard}
               activeOpacity={0.7}
-              onPress={() => router.push(`/post/${item.id}` as any)}
+              onPress={() =>
+                handleProtectedAction(() =>
+                  router.push(`/post/${item.id}` as any),
+                )
+              }
             >
               <PostThumbnail
                 uri={item.featured_image_url || DEFAULT_IMAGE_URL}
@@ -532,25 +734,58 @@ export default function HomeScreen() {
                 >
                   {item.title}
                 </Text>
-                <View style={{ marginTop: "auto" }}>
-                  <Text
-                    style={[styles.postAuthor, { color: theme.textSecondary }]}
+                <View style={{ marginTop: "auto", alignItems: "flex-start" }}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() =>
+                      handleProtectedAction(() =>
+                        router.push(`/user/${item.user_id}` as any),
+                      )
+                    }
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
-                    {item.author_name || "Unknown Author"}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.postAuthor,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {item.author_name || "Unknown Author"}
+                    </Text>
+                  </TouchableOpacity>
                   <Text style={[styles.postMeta, { color: theme.placeholder }]}>
                     {timeAgo(item.created_at)}
                   </Text>
                 </View>
               </View>
+
               <View style={styles.postActions}>
                 <TouchableOpacity
+                  style={[styles.iconButton, { marginBottom: 14 }]}
+                  onPress={() =>
+                    handleProtectedAction(() =>
+                      handleToggleLikeFromHome(item.id),
+                    )
+                  }
+                >
+                  <Ionicons
+                    name={item.is_voted ? "heart" : "heart-outline"}
+                    size={21}
+                    color={item.is_voted ? "#C1502E" : theme.iconColor}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={styles.iconButton}
-                  onPress={() => handleToggleSaveFromHome(item.id)}
+                  onPress={() =>
+                    handleProtectedAction(() =>
+                      handleToggleSaveFromHome(item.id),
+                    )
+                  }
                 >
                   <Feather
                     name="bookmark"
-                    size={20}
+                    size={19}
                     color={item.is_saved ? theme.accent : theme.iconColor}
                   />
                 </TouchableOpacity>
@@ -578,147 +813,213 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1 },
   scrollContent: { paddingBottom: 60 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 18,
   },
   logoContainer: { flexDirection: "row", alignItems: "center" },
-  logoText: { fontSize: 20, fontWeight: "bold", color: "#1E1E2D" },
+  logoText: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
   menuButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F3F4F6",
+    padding: 4,
     alignItems: "center",
     justifyContent: "center",
+    marginLeft: -4,
   },
   drawerOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(20,18,15,0.4)",
   },
   drawerPanel: {
     position: "absolute",
     top: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: "#FFF",
     shadowColor: "#000",
-    shadowOffset: { width: 2, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 16,
+    shadowOffset: { width: 1, height: 0 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 10,
   },
   drawerHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 20,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 18,
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  drawerLogoCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F3F0FF",
+  drawerLogoMark: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
   },
-  drawerAppName: { fontSize: 18, fontWeight: "bold", color: "#1E1E2D" },
+  drawerAppName: {
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
-    paddingHorizontal: 20,
+    paddingVertical: 13,
+    paddingHorizontal: 22,
   },
   menuIcon: { marginRight: 14 },
-  menuText: { fontSize: 15, fontWeight: "500", color: "#1E1E2D" },
+  menuText: { fontSize: 15, fontWeight: "500" },
 
-  greetingContainer: { paddingHorizontal: 24, marginBottom: 20 },
-  greetingTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#1E1E2D",
-    marginBottom: 4,
+  greetingContainer: { paddingHorizontal: 24, marginBottom: 18 },
+  greetingKicker: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    marginBottom: 2,
   },
-  greetingSubtitle: { fontSize: 14, color: "#7C7C8A" },
+  greetingTitle: {
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+  },
   featuredContainer: {
     marginHorizontal: 16,
-    height: 220,
-    borderRadius: 16,
+    height: 216,
+    borderRadius: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
   },
-  featuredImage: { flex: 1, padding: 20, justifyContent: "space-between" },
+  featuredImage: { flex: 1, padding: 18, justifyContent: "space-between" },
+  featuredImageInner: {
+    borderRadius: 20,
+    borderTopLeftRadius: 4,
+  },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    borderRadius: 16,
+    backgroundColor: "rgba(20,15,10,0.32)",
+    borderRadius: 20,
+    borderTopLeftRadius: 4,
   },
   featuredBadge: {
-    backgroundColor: "rgba(108, 92, 231, 0.9)",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    backgroundColor: "#C1502E",
     alignSelf: "flex-start",
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderTopLeftRadius: 4,
+    borderBottomRightRadius: 12,
   },
-  badgeText: { color: "#fff", fontSize: 12, fontWeight: "600" },
+  badgeText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
   featuredTextContainer: { marginTop: "auto" },
   featuredTitle: {
     color: "#fff",
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 8,
-    lineHeight: 28,
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    marginBottom: 6,
+    lineHeight: 26,
   },
-  featuredSubtitle: { color: "rgba(255,255,255,0.8)", fontSize: 14 },
+  featuredSubtitle: { color: "rgba(255,255,255,0.82)", fontSize: 13 },
+
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 24,
     marginBottom: 16,
-    marginTop: 16,
+    marginTop: 18,
   },
-  sectionTitle: { fontSize: 18, fontWeight: "bold" },
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    flex: 1,
+  },
+
+  compactSearchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1.5,
+    paddingHorizontal: 4,
+    flex: 1.5,
+    marginLeft: 12,
+    height: 36,
+  },
+  searchIcon: {
+    marginRight: 6,
+  },
+  compactSearchInput: {
+    flex: 1,
+    paddingVertical: 0,
+    fontSize: 14,
+  },
+  clearIcon: {
+    padding: 4,
+  },
+
   categoriesList: {
     paddingLeft: 24,
-    marginBottom: 24,
+    marginBottom: 22,
   },
-  categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginRight: 10,
+  categoryTab: {
+    marginRight: 22,
+    alignItems: "flex-start",
   },
-  categoryText: { fontSize: 14, fontWeight: "600" },
+  categoryText: {
+    fontSize: 14,
+    fontWeight: "700",
+    paddingBottom: 8,
+  },
+  categoryUnderline: {
+    height: 2,
+    width: "100%",
+    borderRadius: 1,
+  },
   postsContainer: { paddingHorizontal: 24 },
-  postCard: { flexDirection: "row", marginBottom: 20, height: 100 },
-  postImage: { width: 100, height: 100, borderRadius: 16, marginRight: 16 },
+  postCard: { flexDirection: "row", marginBottom: 22, height: 100 },
+  postImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 18,
+    borderTopLeftRadius: 4,
+    marginRight: 16,
+  },
   postContent: { flex: 1, justifyContent: "flex-start" },
   postTitle: {
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
     lineHeight: 20,
     marginBottom: 6,
   },
-  postAuthor: { fontSize: 13, fontWeight: "500" },
+  postAuthor: { fontSize: 13, fontWeight: "600" },
   postMeta: { fontSize: 12, marginTop: 2 },
   postActions: {
     justifyContent: "center",
-    alignItems: "flex-end",
+    alignItems: "center",
     paddingVertical: 4,
+    width: 30,
   },
   iconButton: { padding: 4 },
   loadingFooter: {

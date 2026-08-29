@@ -2,16 +2,18 @@ import React, { useState } from "react";
 import {
   View,
   TextInput,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Alert,
+  ActivityIndicator,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { authService } from "../../src/services/authServices";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { useTheme } from "../../src/context/ThemeContext";
+import { useAuth } from "../../src/context/AuthContext";
 
 export default function RegisterScreen() {
   const [name, setName] = useState("");
@@ -21,8 +23,12 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
+
+  const [isLoading, setIsLoading] = useState(false);
+
   const router = useRouter();
   const { theme } = useTheme();
+  const { login } = useAuth();
 
   const handleRegister = async () => {
     if (!name || !email || !password || !passwordConfirmation) {
@@ -41,22 +47,18 @@ export default function RegisterScreen() {
     }
 
     try {
-      const response = await authService.register({
+      setIsLoading(true);
+
+      await authService.register({
         name,
         email,
         password,
         password_confirmation: passwordConfirmation,
       });
 
-      if (response.success || response.token) {
-        Alert.alert("Success", "Account created successfully!");
-        router.replace("/(tabs)");
-      } else {
-        Alert.alert(
-          "Registration Failed",
-          response.message || "Please check your input",
-        );
-      }
+      await login(email, password);
+
+      router.replace("/(tabs)" as any);
     } catch (error: any) {
       const errorData = error.response?.data;
 
@@ -66,6 +68,8 @@ export default function RegisterScreen() {
       } else {
         Alert.alert("Error", errorData?.message || "Server connection error");
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -73,10 +77,6 @@ export default function RegisterScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.background }]}
     >
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
-      </TouchableOpacity>
-
       <View style={styles.headerContainer}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           Create your account
@@ -168,7 +168,6 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Confirm Password Input */}
         <View
           style={[
             styles.inputWrapper,
@@ -237,10 +236,16 @@ export default function RegisterScreen() {
           style={[
             styles.primaryButton,
             { backgroundColor: theme.accent, shadowColor: theme.accent },
+            isLoading && { opacity: 0.7 },
           ]}
           onPress={handleRegister}
+          disabled={isLoading}
         >
-          <Text style={styles.primaryButtonText}>Create Account</Text>
+          {isLoading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.primaryButtonText}>Create Account</Text>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -261,12 +266,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
     justifyContent: "center",
-  },
-  backButton: {
-    position: "absolute",
-    top: 50,
-    left: 24,
-    padding: 8,
   },
   headerContainer: {
     marginBottom: 20,

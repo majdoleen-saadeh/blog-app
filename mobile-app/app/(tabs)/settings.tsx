@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   Alert,
   Modal,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -35,18 +35,18 @@ const SettingRow = ({
     <View style={styles.rowLeft}>
       <Feather
         name={icon}
-        size={20}
+        size={18}
         color={theme.iconColor}
         style={styles.rowIcon}
       />
-      <Text style={[styles.rowTitle, { color: theme.textSecondary }]}>
+      <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
         {title}
       </Text>
     </View>
     {rightElement ? (
       rightElement
     ) : (
-      <Feather name="chevron-right" size={20} color={theme.chevronColor} />
+      <Feather name="chevron-right" size={18} color={theme.chevronColor} />
     )}
   </TouchableOpacity>
 );
@@ -74,7 +74,7 @@ const BottomSheet = ({ visible, onClose, title, children, theme }: any) => (
               {title}
             </Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Feather name="x" size={24} color={theme.textPrimary} />
+              <Feather name="x" size={22} color={theme.textPrimary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -92,8 +92,8 @@ const BottomSheet = ({ visible, onClose, title, children, theme }: any) => (
 export default function SettingsScreen() {
   const router = useRouter();
   const { logout } = useAuth();
-  const { mode, theme, setMode } = useTheme();
-  const [selectedLanguage, setSelectedLanguage] = useState("en");
+
+  const { mode, colorScheme, theme, setMode, setColorScheme } = useTheme();
 
   const [isHelpVisible, setIsHelpVisible] = useState(false);
   const [isPrivacyVisible, setIsPrivacyVisible] = useState(false);
@@ -114,22 +114,23 @@ export default function SettingsScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={[styles.header, { backgroundColor: theme.background }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.background, justifyContent: "center" },
+        ]}
+      >
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           Settings
         </Text>
-        <View style={{ width: 24 }} />
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Account
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          ACCOUNT
         </Text>
         <View
           style={[
@@ -149,8 +150,8 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Content
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          CONTENT
         </Text>
         <View
           style={[
@@ -170,8 +171,8 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          General
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          GENERAL
         </Text>
         <View
           style={[
@@ -196,7 +197,7 @@ export default function SettingsScreen() {
                   mode="dropdown"
                 >
                   <Picker.Item
-                    label="light"
+                    label="Light"
                     value="light"
                     style={{
                       backgroundColor: theme.cardBackground,
@@ -204,7 +205,7 @@ export default function SettingsScreen() {
                     }}
                   />
                   <Picker.Item
-                    label="dark"
+                    label="Dark"
                     value="dark"
                     style={{
                       backgroundColor: theme.cardBackground,
@@ -216,30 +217,46 @@ export default function SettingsScreen() {
             }
           />
           <SettingRow
-            icon="globe"
-            title="Language"
+            icon="aperture"
+            title="Theme Color"
             isLast
             theme={theme}
             rightElement={
               <View style={styles.pickerContainer}>
                 <Picker
-                  selectedValue={selectedLanguage}
+                  selectedValue={colorScheme}
                   style={[styles.picker, { color: theme.pickerText }]}
                   dropdownIconColor={theme.pickerText}
-                  onValueChange={(itemValue) => setSelectedLanguage(itemValue)}
+                  onValueChange={(itemValue) => setColorScheme(itemValue)}
                   mode="dropdown"
                 >
                   <Picker.Item
-                    label="English"
-                    value="en"
+                    label="Lavender"
+                    value="lavender"
                     style={{
                       backgroundColor: theme.cardBackground,
                       color: theme.textPrimary,
                     }}
                   />
                   <Picker.Item
-                    label="العربية"
-                    value="ar"
+                    label="Terracotta"
+                    value="terracotta"
+                    style={{
+                      backgroundColor: theme.cardBackground,
+                      color: theme.textPrimary,
+                    }}
+                  />
+                  <Picker.Item
+                    label="Emerald"
+                    value="emerald"
+                    style={{
+                      backgroundColor: theme.cardBackground,
+                      color: theme.textPrimary,
+                    }}
+                  />
+                  <Picker.Item
+                    label="Ocean Blue"
+                    value="ocean"
                     style={{
                       backgroundColor: theme.cardBackground,
                       color: theme.textPrimary,
@@ -251,8 +268,8 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Support
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+          SUPPORT
         </Text>
         <View
           style={[
@@ -278,24 +295,14 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <View
-          style={[styles.divider, { backgroundColor: theme.borderColor }]}
-        />
-
-        <TouchableOpacity
-          style={[
-            styles.logoutButton,
-            { backgroundColor: theme.cardBackground },
-          ]}
-          onPress={handleLogout}
-        >
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Feather
             name="log-out"
-            size={20}
-            color="#FF4757"
+            size={18}
+            color="#B54834"
             style={{ marginRight: 8 }}
           />
-          <Text style={styles.logoutText}>Logout</Text>
+          <Text style={styles.logoutText}>Log out</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -450,19 +457,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: "bold",
-    marginTop: 24,
-    marginBottom: 12,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginTop: 26,
+    marginBottom: 10,
+    marginLeft: 4,
   },
   sectionContainer: {
-    borderRadius: 16,
+    borderRadius: 14,
+    borderTopLeftRadius: 4,
     borderWidth: 1,
     overflow: "hidden",
   },
@@ -470,7 +481,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 16,
+    paddingVertical: 15,
     paddingHorizontal: 16,
   },
   rowLeft: { flexDirection: "row", alignItems: "center" },
@@ -478,47 +489,40 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: "500" },
   pickerContainer: { width: 140, height: 40, justifyContent: "center" },
   picker: { width: "100%" },
-  divider: { height: 1, marginVertical: 30 },
   logoutButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#FF4757",
-    borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 16,
+    marginTop: 32,
+    marginBottom: 10,
   },
-  logoutText: { fontSize: 16, fontWeight: "bold", color: "#FF4757" },
+  logoutText: { fontSize: 15, fontWeight: "700", color: "#B54834" },
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    backgroundColor: "rgba(20,18,15,0.42)",
     justifyContent: "flex-end",
   },
   modalDismissArea: {
     flex: 1,
   },
   bottomSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 6,
     minHeight: "50%",
     maxHeight: "85%",
     paddingBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 10,
   },
   sheetHeader: {
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
+    borderBottomColor: "rgba(0,0,0,0.06)",
   },
   sheetHandle: {
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
     alignSelf: "center",
@@ -530,8 +534,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sheetTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
+    fontSize: 19,
+    fontWeight: "800",
+    letterSpacing: -0.3,
   },
   closeButton: {
     padding: 4,
@@ -545,13 +550,13 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sheetSectionTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    marginBottom: 12,
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 10,
   },
   sheetText: {
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 21,
     marginBottom: 8,
   },
 });

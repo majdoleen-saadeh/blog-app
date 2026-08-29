@@ -1,13 +1,13 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -47,7 +47,6 @@ export default function MyPostsScreen() {
 
       setPosts(sortedPosts);
     } catch (error) {
-      console.error("Error fetching my posts:", error);
     } finally {
       setIsLoading(false);
     }
@@ -132,24 +131,25 @@ export default function MyPostsScreen() {
             {item.title}
           </Text>
 
-          <View style={{ alignItems: "flex-start", marginTop: 4 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}
+          >
             <View
               style={[
-                styles.badge,
-                isPublished
-                  ? { backgroundColor: "rgba(39, 174, 96, 0.15)" }
-                  : { backgroundColor: "rgba(243, 156, 18, 0.15)" },
+                styles.statusDot,
+                {
+                  backgroundColor: isPublished ? "#4C7A54" : "#B5822A",
+                },
+              ]}
+            />
+            <Text
+              style={[
+                styles.badgeText,
+                { color: isPublished ? "#4C7A54" : "#B5822A" },
               ]}
             >
-              <Text
-                style={[
-                  styles.badgeText,
-                  isPublished ? { color: "#27AE60" } : { color: "#F39C12" },
-                ]}
-              >
-                {isPublished ? "Published" : "Draft"}
-              </Text>
-            </View>
+              {isPublished ? "Published" : "Draft"}
+            </Text>
           </View>
 
           <Text style={[styles.postDate, { color: theme.textSecondary }]}>
@@ -173,46 +173,40 @@ export default function MyPostsScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.replace("/(tabs)")}
-          hitSlop={10}
-        >
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+      <View style={[styles.header, { justifyContent: "center" }]}>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           My Posts
         </Text>
-        <View style={styles.headerSpacer} />
       </View>
 
-      <View style={styles.filtersContainer}>
+      <View
+        style={[
+          styles.filtersContainer,
+          { borderBottomColor: theme.borderColor },
+        ]}
+      >
         {FILTERS.map((filter) => {
           const isActive = activeFilter === filter;
           return (
             <TouchableOpacity
               key={filter}
-              style={[
-                styles.filterChip,
-                {
-                  backgroundColor: theme.cardBackground,
-                  borderColor: theme.borderColor,
-                },
-                isActive && {
-                  backgroundColor: theme.accent,
-                  borderColor: theme.accent,
-                },
-              ]}
+              style={styles.filterTab}
               onPress={() => setActiveFilter(filter)}
             >
               <Text
                 style={[
                   styles.filterText,
-                  { color: isActive ? "#FFF" : theme.textSecondary },
+                  { color: isActive ? theme.accent : theme.textSecondary },
                 ]}
               >
                 {filter}
               </Text>
+              <View
+                style={[
+                  styles.filterUnderline,
+                  { backgroundColor: isActive ? theme.accent : "transparent" },
+                ]}
+              />
             </TouchableOpacity>
           );
         })}
@@ -231,8 +225,19 @@ export default function MyPostsScreen() {
           renderItem={renderPostItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          ItemSeparatorComponent={() => (
+            <View
+              style={[styles.separator, { backgroundColor: theme.borderColor }]}
+            />
+          )}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
+              <Feather
+                name="edit-3"
+                size={26}
+                color={theme.textSecondary}
+                style={{ marginBottom: 10 }}
+              />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 No {activeFilter !== "All" ? activeFilter.toLowerCase() : ""}{" "}
                 posts found.
@@ -251,50 +256,51 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
-  headerSpacer: { width: 22 },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   filtersContainer: {
     flexDirection: "row",
-    paddingHorizontal: 20,
-    marginBottom: 16,
+    paddingHorizontal: 22,
+    marginBottom: 18,
+    borderBottomWidth: 1,
   },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-    borderWidth: 1,
-    marginRight: 8,
+  filterTab: {
+    marginRight: 24,
+    alignItems: "flex-start",
   },
-  filterText: { fontSize: 14, fontWeight: "600" },
-  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  filterText: { fontSize: 14, fontWeight: "700", paddingBottom: 10 },
+  filterUnderline: { height: 2, width: "100%", borderRadius: 1 },
+  listContent: { paddingHorizontal: 22, paddingBottom: 40 },
   postCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: 24,
+    paddingVertical: 16,
   },
-  postImage: { width: 80, height: 80, borderRadius: 16 },
-  postContent: { flex: 1, marginLeft: 16, justifyContent: "space-between" },
+  separator: { height: 1, marginLeft: 96 },
+  postImage: {
+    width: 76,
+    height: 76,
+    borderRadius: 16,
+    borderTopLeftRadius: 4,
+  },
+  postContent: { flex: 1, marginLeft: 16, justifyContent: "flex-start" },
   postTitle: {
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
     lineHeight: 20,
   },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginTop: 6,
-    marginBottom: 6,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
   },
-  badgeText: { fontSize: 12, fontWeight: "bold" },
-  postDate: { fontSize: 12 },
-  moreButton: { paddingLeft: 10, paddingBottom: 10 },
-  emptyContainer: { padding: 40, alignItems: "center" },
+  badgeText: { fontSize: 12, fontWeight: "700" },
+  postDate: { fontSize: 12, marginTop: 5 },
+  moreButton: { paddingLeft: 10, paddingTop: 4 },
+  emptyContainer: { padding: 50, alignItems: "center" },
   emptyText: { fontSize: 15, textAlign: "center" },
 });

@@ -1,12 +1,12 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
+import { AppText as Text } from "../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -61,7 +61,6 @@ export default function DashboardScreen() {
         });
       }
     } catch (error) {
-      // console.error("Error fetching dashboard data:", error);
     } finally {
       setIsLoading(false);
     }
@@ -72,10 +71,14 @@ export default function DashboardScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: theme.background }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
+          <Feather name="arrow-left" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Dashboard
+        </Text>
+        <View style={{ width: 22 }} />
       </View>
 
       <ScrollView
@@ -111,7 +114,7 @@ export default function DashboardScreen() {
               <View
                 style={[
                   styles.iconBox,
-                  { backgroundColor: "rgba(108, 92, 231, 0.15)" },
+                  { backgroundColor: theme.accentBackground },
                 ]}
               >
                 <Feather name="file-text" size={24} color={theme.accent} />
@@ -207,10 +210,19 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { marginTop: 40, alignItems: "center" },
-  header: { paddingHorizontal: 20, paddingVertical: 10 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+  },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
 
-  greetingContainer: { marginBottom: 30, marginTop: 10 },
+  greetingContainer: { marginBottom: 30, marginTop: 20 },
   greetingTitle: {
     fontSize: 24,
     fontWeight: "bold",
@@ -230,11 +242,6 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
   },
   iconBox: {
     width: 48,

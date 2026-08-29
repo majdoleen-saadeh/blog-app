@@ -9,6 +9,11 @@ dist/
 web-build/
 expo-env.d.ts
 .env
+hooks/
+types/
+utils/
+.vscode/
+.claude/
 # Native
 .kotlin/
 *.orig.*
@@ -18,10 +23,10 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 vendor/
-
+locales/
 # Metro
 .metro-health-check*
-
+assets/
 # debug
 npm-debug.*
 yarn-debug.*

@@ -1,13 +1,13 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   FlatList,
   Alert,
 } from "react-native";
+import { AppText as Text } from "../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -44,7 +44,6 @@ export default function SavedPostsScreen() {
 
       setSavedPosts(formattedPosts);
     } catch (error) {
-      //console.error("Error fetching saved posts:", error);
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +72,12 @@ export default function SavedPostsScreen() {
 
   const renderEmptyComponent = () => (
     <View style={styles.emptyContainer}>
-      <View style={styles.emptyIconCircle}>
+      <View
+        style={[
+          styles.emptyIconCircle,
+          { backgroundColor: theme.accentBackground },
+        ]}
+      >
         <Feather name="bookmark" size={32} color={theme.accent} />
       </View>
       <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -83,7 +87,7 @@ export default function SavedPostsScreen() {
         Posts you save will appear here so you can read them later.
       </Text>
       <TouchableOpacity
-        style={styles.exploreButton}
+        style={[styles.exploreButton, { backgroundColor: theme.accent }]}
         onPress={() => router.push("/")}
       >
         <Text style={styles.exploreButtonText}>Explore Posts</Text>
@@ -96,14 +100,14 @@ export default function SavedPostsScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={[styles.header, { backgroundColor: theme.background }]}>
+      <View style={[styles.header, { borderBottomColor: theme.background }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
+          <Feather name="arrow-left" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           Saved Posts
         </Text>
-        <View style={{ width: 24 }} />
+        <View style={{ width: 22 }} />
       </View>
 
       {isLoading ? (
@@ -125,10 +129,7 @@ export default function SavedPostsScreen() {
           ListEmptyComponent={renderEmptyComponent}
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={[
-                styles.postCard,
-                { backgroundColor: theme.cardBackground },
-              ]}
+              style={styles.postCard}
               activeOpacity={0.7}
               onPress={() => handlePostPress(item)}
             >
@@ -152,7 +153,7 @@ export default function SavedPostsScreen() {
                       item.user?.display_name ||
                       "Unknown Author"}
                   </Text>
-                  <Text style={styles.postMeta}>
+                  <Text style={[styles.postMeta, { color: theme.placeholder }]}>
                     {item.created_at ? timeAgo(item.created_at) : ""}
                   </Text>
                 </View>
@@ -175,12 +176,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   listContent: {
-    paddingHorizontal: 24,
     paddingVertical: 16,
     paddingBottom: 40,
   },
@@ -188,26 +190,26 @@ const styles = StyleSheet.create({
 
   postCard: {
     flexDirection: "row",
-    marginBottom: 20,
+    marginBottom: 22,
+    paddingHorizontal: 24,
     height: 100,
-    padding: 10,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  postImage: { width: 80, height: 80, borderRadius: 12, marginRight: 14 },
-  postContent: { flex: 1, justifyContent: "flex-start", paddingVertical: 2 },
+  postImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 18,
+    borderTopLeftRadius: 4,
+    marginRight: 16,
+  },
+  postContent: { flex: 1, justifyContent: "flex-start", paddingVertical: 4 },
   postTitle: {
     fontSize: 15,
-    fontWeight: "bold",
+    fontWeight: "700",
     lineHeight: 20,
     marginBottom: 6,
   },
-  postAuthor: { fontSize: 13, fontWeight: "500" },
-  postMeta: { fontSize: 12, color: "#A0A0AB", marginTop: 2 },
+  postAuthor: { fontSize: 13, fontWeight: "600" },
+  postMeta: { fontSize: 12, marginTop: 2 },
   postActions: {
     justifyContent: "center",
     alignItems: "flex-end",
@@ -221,7 +223,6 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#F3F0FF",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
@@ -238,7 +239,6 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   exploreButton: {
-    backgroundColor: "#6C5CE7",
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 20,

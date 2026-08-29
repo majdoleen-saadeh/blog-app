@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
@@ -11,11 +10,13 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
+import { AppText as Text } from "../../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { api } from "../../../src/services/api";
 import { useTheme } from "../../../src/context/ThemeContext";
+
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -38,7 +39,7 @@ export default function EditPostScreen() {
         setBody(postData.body || "");
         setStatus(postData.status || "draft");
       } catch (error) {
-        Alert.alert("Error", "Failed to load post details.");
+        Alert.alert("Notice", "Failed to load post details.");
         router.back();
       } finally {
         setIsLoading(false);
@@ -72,7 +73,6 @@ export default function EditPostScreen() {
         { text: "OK", onPress: () => router.back() },
       ]);
     } catch (error: any) {
-      // console.error("Update error:", error);
       Alert.alert(
         "Error",
         error.response?.data?.message || "Failed to update the post.",
@@ -84,9 +84,13 @@ export default function EditPostScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#6C5CE7" />
-      </View>
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+      >
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={theme.accent} />
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -95,12 +99,14 @@ export default function EditPostScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: theme.borderColor }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={10}>
-          <Feather name="arrow-left" size={24} color="#1E1E2D" />
+          <Feather name="arrow-left" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Edit Post</Text>
-        <View style={{ width: 24 }} />
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Edit Post
+        </Text>
+        <View style={{ width: 22 }} />
       </View>
 
       <KeyboardAvoidingView
@@ -109,42 +115,80 @@ export default function EditPostScreen() {
       >
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Post Title</Text>
-            <TextInput
-              style={styles.input}
-              value={title}
-              onChangeText={setTitle}
-              placeholder="Enter post title"
-              placeholderTextColor="#A0A0AB"
-            />
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              POST TITLE
+            </Text>
+            <View
+              style={[
+                styles.inputWrapper,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <TextInput
+                style={[styles.input, { color: theme.textPrimary }]}
+                value={title}
+                onChangeText={setTitle}
+                placeholder="Enter post title"
+                placeholderTextColor={theme.placeholder}
+              />
+            </View>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Content</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={body}
-              onChangeText={setBody}
-              placeholder="Write your post content here..."
-              placeholderTextColor="#A0A0AB"
-              multiline
-              textAlignVertical="top"
-            />
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              CONTENT
+            </Text>
+            <View
+              style={[
+                styles.inputWrapper,
+                {
+                  backgroundColor: theme.inputBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.textArea,
+                  { color: theme.textPrimary },
+                ]}
+                value={body}
+                onChangeText={setBody}
+                placeholder="Write your post content here..."
+                placeholderTextColor={theme.placeholder}
+                multiline
+                textAlignVertical="top"
+              />
+            </View>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Status</Text>
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              STATUS
+            </Text>
             <View style={styles.statusContainer}>
               <TouchableOpacity
                 style={[
                   styles.statusButton,
-                  status === "published" && styles.statusActive,
+                  {
+                    backgroundColor: theme.inputBackground,
+                    borderColor: theme.borderColor,
+                  },
+                  status === "published" && {
+                    backgroundColor: theme.accent,
+                    borderColor: theme.accent,
+                  },
                 ]}
                 onPress={() => setStatus("published")}
               >
                 <Text
                   style={[
                     styles.statusText,
+                    { color: theme.textSecondary },
                     status === "published" && styles.statusTextActive,
                   ]}
                 >
@@ -154,13 +198,21 @@ export default function EditPostScreen() {
               <TouchableOpacity
                 style={[
                   styles.statusButton,
-                  status === "draft" && styles.statusActive,
+                  {
+                    backgroundColor: theme.inputBackground,
+                    borderColor: theme.borderColor,
+                  },
+                  status === "draft" && {
+                    backgroundColor: theme.accent,
+                    borderColor: theme.accent,
+                  },
                 ]}
                 onPress={() => setStatus("draft")}
               >
                 <Text
                   style={[
                     styles.statusText,
+                    { color: theme.textSecondary },
                     status === "draft" && styles.statusTextActive,
                   ]}
                 >
@@ -171,7 +223,11 @@ export default function EditPostScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.saveButton, isUpdating && { opacity: 0.7 }]}
+            style={[
+              styles.saveButton,
+              { backgroundColor: theme.accent, shadowColor: theme.accent },
+              isUpdating && { opacity: 0.7 },
+            ]}
             onPress={handleUpdatePost}
             disabled={isUpdating}
           >
@@ -188,56 +244,58 @@ export default function EditPostScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFF" },
+  container: { flex: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold", color: "#1E1E2D" },
-  content: { padding: 20 },
-  inputGroup: { marginBottom: 20 },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
+  content: { padding: 24, paddingBottom: 60 },
+  inputGroup: { marginBottom: 26 },
   label: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#1E1E2D",
-    marginBottom: 8,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  inputWrapper: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: "hidden",
   },
   input: {
-    borderWidth: 1,
-    borderColor: "#E5E5EA",
-    borderRadius: 12,
     paddingHorizontal: 16,
     fontSize: 15,
-    color: "#1E1E2D",
-    backgroundColor: "#FAFAFC",
     minHeight: 52,
   },
-  textArea: { height: 150, paddingTop: 16 },
-  statusContainer: { flexDirection: "row", gap: 10 },
+  textArea: { height: 160, paddingTop: 16 },
+  statusContainer: { flexDirection: "row", gap: 12 },
   statusButton: {
     flex: 1,
-    height: 48,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#FAFAFC",
   },
-  statusActive: { backgroundColor: "#6C5CE7", borderColor: "#6C5CE7" },
-  statusText: { fontSize: 15, fontWeight: "600", color: "#7C7C8A" },
+  statusText: { fontSize: 14, fontWeight: "700" },
   statusTextActive: { color: "#FFF" },
   saveButton: {
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 20,
+    marginTop: 10,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  saveButtonText: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
+  saveButtonText: { color: "#FFF", fontSize: 16, fontWeight: "800" },
 });

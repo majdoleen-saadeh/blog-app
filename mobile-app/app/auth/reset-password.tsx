@@ -1,12 +1,13 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   TextInput,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Alert,
+  Keyboard,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -18,37 +19,54 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const { theme } = useTheme();
 
-  const [token, setToken] = useState("5555");
+  const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [isLoading, setIsLoading] = useState(false);
+  const [isOtpFocused, setIsOtpFocused] = useState(false);
+
+  const otpInputRef = useRef<TextInput>(null);
 
   const handleResetPassword = async () => {
-    if (!token || !password || !passwordConfirmation) {
-      Alert.alert("Error", "Please fill in all fields");
+    if (token.length !== 4) {
+      Alert.alert("Error", "Please enter the 4-digit verification code.");
+      return;
+    }
+
+    if (!password || !passwordConfirmation) {
+      Alert.alert("Error", "Please fill in all fields.");
       return;
     }
 
     if (password !== passwordConfirmation) {
-      Alert.alert("Error", "Passwords do not match");
+      Alert.alert("Error", "Passwords do not match.");
       return;
     }
 
     try {
       setIsLoading(true);
+      Keyboard.dismiss();
 
-      await api.post("/auth/reset-password", {
-        email: email,
-        token: token,
-        password: password,
-        password_confirmation: passwordConfirmation,
+      const formData = new FormData();
+      formData.append("email", email as string);
+      formData.append("token", token);
+      formData.append("new_password", password);
+      formData.append("password_confirmation", passwordConfirmation);
+
+      await api.post("/auth/reset-password", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
       });
 
       Alert.alert("Success", "Your password has been reset successfully.", [
         { text: "Login", onPress: () => router.replace("/auth/login") },
       ]);
     } catch (error: any) {
-      //console.error("Reset password error:", error);
       Alert.alert(
         "Error",
         error.response?.data?.message ||
@@ -72,64 +90,130 @@ export default function ResetPasswordScreen() {
           Create New Password
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Enter the verification code and your new secure password.
+          Enter the 4-digit verification code sent to your email and your new
+          secure password.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
-        {/* Verification Code Input */}
-        <View style={styles.inputWrapper}>
-          <Feather
-            name="hash"
-            size={20}
-            color="#7C7C8A"
-            style={styles.inputIcon}
-          />
+        {/* OTP 4 Boxes Input */}
+        <View style={styles.otpSection}>
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => otpInputRef.current?.focus()}
+            style={styles.otpBoxesContainer}
+          >
+            {[0, 1, 2, 3].map((index) => {
+              const isFilled = token.length > index;
+              const isActive = token.length === index && isOtpFocused;
+
+              return (
+                <View
+                  key={index}
+                  style={[
+                    styles.otpBox,
+                    {
+                      backgroundColor: theme.inputBackground,
+                      borderColor: isActive ? theme.accent : theme.borderColor,
+                    },
+                    isActive && styles.otpBoxActive,
+                  ]}
+                >
+                  <Text style={[styles.otpText, { color: theme.textPrimary }]}>
+                    {isFilled ? "●" : ""}
+                  </Text>
+                </View>
+              );
+            })}
+          </TouchableOpacity>
+
           <TextInput
-            placeholder="Verification Code"
-            placeholderTextColor="#A0A0AB"
+            ref={otpInputRef}
             value={token}
-            onChangeText={setToken}
-            style={styles.input}
+            onChangeText={(text) => {
+              setToken(text.replace(/[^0-9]/g, "").slice(0, 4));
+            }}
+            keyboardType="number-pad"
+            maxLength={4}
+            style={styles.hiddenOtpInput}
+            onFocus={() => setIsOtpFocused(true)}
+            onBlur={() => setIsOtpFocused(false)}
+            autoFocus
           />
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="lock"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="New Password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
-            style={styles.input}
+            secureTextEntry={!showPassword}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
+          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <Feather
+              name={showPassword ? "eye" : "eye-off"}
+              size={20}
+              color={theme.iconColor}
+            />
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.inputWrapper}>
+        <View
+          style={[
+            styles.inputWrapper,
+            {
+              backgroundColor: theme.inputBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Feather
             name="check-circle"
             size={20}
-            color="#7C7C8A"
+            color={theme.iconColor}
             style={styles.inputIcon}
           />
           <TextInput
             placeholder="Confirm New Password"
-            placeholderTextColor="#A0A0AB"
+            placeholderTextColor={theme.placeholder}
             value={passwordConfirmation}
             onChangeText={setPasswordConfirmation}
-            secureTextEntry
-            style={styles.input}
+            secureTextEntry={!showConfirmPassword}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
+          <TouchableOpacity
+            onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+          >
+            <Feather
+              name={showConfirmPassword ? "eye" : "eye-off"}
+              size={20}
+              color={theme.iconColor}
+            />
+          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
-          style={[styles.primaryButton, isLoading && { opacity: 0.7 }]}
+          style={[
+            styles.primaryButton,
+            { backgroundColor: theme.accent, shadowColor: theme.accent },
+            isLoading && { opacity: 0.7 },
+          ]}
           onPress={handleResetPassword}
           disabled={isLoading}
         >
@@ -145,7 +229,6 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
     paddingHorizontal: 24,
     justifyContent: "center",
   },
@@ -154,37 +237,65 @@ const styles = StyleSheet.create({
     top: 50,
     left: 24,
     padding: 8,
+    zIndex: 10,
   },
   headerContainer: {
-    marginBottom: 24,
+    marginBottom: 30,
     alignItems: "center",
   },
   title: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 12,
   },
   subtitle: {
     fontSize: 14,
-    color: "#7C7C8A",
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: 22,
     paddingHorizontal: 10,
   },
   formContainer: {
     marginBottom: 16,
   },
+
+  // تنسيقات الـ OTP
+  otpSection: {
+    marginBottom: 26,
+  },
+  otpBoxesContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+  },
+  otpBox: {
+    width: 60,
+    height: 65,
+    borderWidth: 1.5,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  otpBoxActive: {
+    borderWidth: 2,
+  },
+  otpText: {
+    fontSize: 22,
+  },
+  hiddenOtpInput: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    opacity: 0,
+  },
+
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     marginBottom: 20,
-    backgroundColor: "#FAFAFC",
   },
   inputIcon: {
     marginRight: 12,
@@ -192,16 +303,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: "#1E1E2D",
   },
   primaryButton: {
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 10,
-    shadowColor: "#6C5CE7",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

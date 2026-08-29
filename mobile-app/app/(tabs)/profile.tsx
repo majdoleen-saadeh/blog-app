@@ -1,15 +1,15 @@
 import React, { useState, useCallback } from "react";
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image,
   ActivityIndicator,
   Alert,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -46,11 +46,11 @@ export default function ProfileScreen() {
       setBio(userData?.bio || "");
       setAvatarUri(userData?.profile_image_url || null);
     } catch (error) {
-      console.error("Error fetching profile:", error);
     } finally {
       setIsLoading(false);
     }
   };
+
   const openGallery = async () => {
     const permissionResult =
       await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -75,7 +75,6 @@ export default function ProfileScreen() {
     }
   };
 
-  // 🌟 دالة فتح الكاميرا
   const openCamera = async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
     if (permissionResult.granted === false) {
@@ -119,7 +118,6 @@ export default function ProfileScreen() {
 
       Alert.alert("Success", "Your profile has been updated successfully!");
     } catch (error: any) {
-      console.error("Error updating profile:", error);
       Alert.alert(
         "Error",
         error.response?.data?.message ||
@@ -143,7 +141,7 @@ export default function ProfileScreen() {
   const displayAvatar = avatarUri
     ? { uri: avatarUri }
     : {
-        uri: `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "User")}&background=F3F0FF&color=6C5CE7&size=200`,
+        uri: `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "User")}&background=F3EEE3&color=C1502E&size=200`,
       };
 
   return (
@@ -151,17 +149,10 @@ export default function ProfileScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
       edges={["top"]}
     >
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.replace("/(tabs)")}
-          hitSlop={10}
-        >
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+      <View style={[styles.header, { justifyContent: "center" }]}>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
           Edit Profile
         </Text>
-        <View style={{ width: 24 }} />
       </View>
 
       <ScrollView
@@ -171,12 +162,14 @@ export default function ProfileScreen() {
         <View style={styles.avatarSection}>
           <View style={styles.avatarContainer}>
             <TouchableOpacity onPress={openGallery} activeOpacity={0.8}>
-              <Image
+              <ExpoImage
                 source={displayAvatar}
                 style={[
                   styles.avatarImage,
                   { backgroundColor: theme.accentBackground },
                 ]}
+                cachePolicy="memory-disk"
+                contentFit="cover"
               />
             </TouchableOpacity>
             <TouchableOpacity
@@ -190,27 +183,26 @@ export default function ProfileScreen() {
               onPress={openCamera}
               activeOpacity={0.8}
             >
-              <Feather name="camera" size={16} color="#FFF" />
+              <Feather name="camera" size={15} color="#FFF" />
             </TouchableOpacity>
           </View>
           <TouchableOpacity onPress={openGallery}>
             <Text style={[styles.changePhotoText, { color: theme.accent }]}>
-              Change Photo
+              Change photo
             </Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Full Name
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            FULL NAME
           </Text>
           <TextInput
             style={[
               styles.input,
               {
                 color: theme.textPrimary,
-                backgroundColor: theme.inputBackground,
-                borderColor: theme.borderColor,
+                borderBottomColor: theme.borderColor,
               },
             ]}
             value={name}
@@ -221,17 +213,16 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Email
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            EMAIL
           </Text>
           <TextInput
             style={[
               styles.input,
               {
                 color: theme.textSecondary,
-                backgroundColor: theme.background,
-                borderColor: theme.borderColor,
-                opacity: 0.7,
+                borderBottomColor: theme.borderColor,
+                opacity: 0.65,
               },
             ]}
             value={email}
@@ -242,14 +233,13 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>Bio</Text>
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            BIO
+          </Text>
           <View
             style={[
               styles.textAreaContainer,
-              {
-                backgroundColor: theme.inputBackground,
-                borderColor: theme.borderColor,
-              },
+              { borderBottomColor: theme.borderColor },
             ]}
           >
             <TextInput
@@ -280,7 +270,7 @@ export default function ProfileScreen() {
           {isSaving ? (
             <ActivityIndicator color="#FFF" />
           ) : (
-            <Text style={styles.saveButtonText}>Save Changes</Text>
+            <Text style={styles.saveButtonText}>Save changes</Text>
           )}
         </TouchableOpacity>
       </ScrollView>
@@ -295,45 +285,54 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 16,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
-  scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
-  avatarSection: { alignItems: "center", marginVertical: 24 },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
+  scrollContent: { paddingHorizontal: 26, paddingBottom: 40 },
+  avatarSection: { alignItems: "center", marginTop: 12, marginBottom: 30 },
   avatarContainer: { position: "relative", marginBottom: 12 },
-  avatarImage: { width: 100, height: 100, borderRadius: 50 },
+  avatarImage: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderTopLeftRadius: 14,
+  },
   cameraBadge: {
     position: "absolute",
-    bottom: 0,
-    right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    bottom: -2,
+    right: -2,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
   },
-  changePhotoText: { fontSize: 14, fontWeight: "600" },
-  formGroup: { marginBottom: 20 },
-  label: { fontSize: 14, fontWeight: "bold", marginBottom: 8 },
-  input: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 52,
-    fontSize: 15,
+  changePhotoText: { fontSize: 13, fontWeight: "700" },
+  formGroup: { marginBottom: 24 },
+  label: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginBottom: 10,
   },
-  textAreaContainer: { borderWidth: 1, borderRadius: 12, padding: 12 },
-  textArea: { height: 80, fontSize: 15 },
-  charCount: { fontSize: 12, textAlign: "right", marginTop: 4 },
+  input: {
+    borderBottomWidth: 1.5,
+    paddingBottom: 10,
+    fontSize: 16,
+  },
+  textAreaContainer: { borderBottomWidth: 1.5, paddingBottom: 8 },
+  textArea: { minHeight: 70, fontSize: 15, padding: 0 },
+  charCount: { fontSize: 11, textAlign: "right", marginTop: 4 },
   saveButton: {
-    height: 56,
-    borderRadius: 16,
+    height: 54,
+    borderRadius: 14,
+    borderTopLeftRadius: 4,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 12,
-    elevation: 4,
+    marginTop: 16,
   },
-  saveButtonText: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
+  saveButtonText: { color: "#FFF", fontSize: 15, fontWeight: "800" },
 });

@@ -1,6 +1,7 @@
 import React from "react";
-import { Image, View, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import type { ImageStyle, StyleProp, ViewStyle } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { Colors } from "../constants/theme";
 
 interface PostThumbnailProps {
@@ -10,7 +11,16 @@ interface PostThumbnailProps {
 
 export function PostThumbnail({ uri, style }: PostThumbnailProps) {
   if (uri) {
-    return <Image source={{ uri }} style={style} />;
+    return (
+      <ExpoImage
+        source={{ uri }}
+        style={style}
+        cachePolicy="memory-disk"
+        contentFit="cover"
+        transition={150}
+        placeholder={{ blurhash: "L5H2EC=PM+yV0g-mq.wG9c010J}I" }}
+      />
+    );
   }
 
   return <View style={[style as StyleProp<ViewStyle>, styles.placeholder]} />;

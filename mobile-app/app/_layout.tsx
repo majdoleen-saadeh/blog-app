@@ -1,17 +1,25 @@
 import "react-native-gesture-handler";
-import React from "react";
+import React, { useEffect } from "react";
 import { Slot, useRouter, useSegments } from "expo-router";
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
 import { ThemeProvider, useTheme } from "../src/context/ThemeContext";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
-
+import { View, ActivityIndicator, StyleSheet, LogBox } from "react-native"; // 👈 أضفنا LogBox هنا
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
+LogBox.ignoreLogs([
+  "The action 'REPLACE' with payload",
+  "was not handled by any navigator",
+]);
+
+SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
   const { token, isLoading } = useAuth();
-  const { theme } = useTheme();
   const segments = useSegments();
   const router = useRouter();
+  const { theme } = useTheme();
 
   React.useEffect(() => {
     if (isLoading) return;
@@ -35,13 +43,28 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    "Roboto-Regular": require("../src/assets/fonts/Roboto-Regular.ttf"),
+    "Roboto-Bold": require("../src/assets/fonts/Roboto-Bold.ttf"),
+  });
+
+  useEffect(() => {
+    if (loaded || error) {
+      SplashScreen.hideAsync();
+    }
+  }, [loaded, error]);
+
+  if (!loaded && !error) {
+    return null;
+  }
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-        <ThemeProvider>
+      <ThemeProvider>
+        <AuthProvider>
           <RootLayoutNav />
-        </ThemeProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
 }
@@ -51,6 +74,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#fff",
   },
 });

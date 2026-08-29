@@ -1,15 +1,15 @@
 import React, { useState } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Image,
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -81,8 +81,10 @@ export default function CreatePostScreen() {
   };
 
   const handleSave = async (status: "published" | "draft") => {
-    if (!title || !content) {
-      Alert.alert("Error", "Please provide a title and content.");
+    const trimmedTitle = title.trim();
+    const trimmedContent = content.trim();
+    if (!trimmedTitle || !trimmedContent) {
+      Alert.alert("Validation Error", "Please provide a title and content.");
       return;
     }
 
@@ -91,8 +93,8 @@ export default function CreatePostScreen() {
     try {
       setIsSubmitting(true);
       const formData = new FormData();
-      formData.append("title", title);
-      formData.append("body", content);
+      formData.append("title", trimmedTitle);
+      formData.append("body", trimmedContent);
       formData.append("status", status);
       if (finalCategory) {
         formData.append("category", finalCategory);
@@ -127,14 +129,11 @@ export default function CreatePostScreen() {
         router.replace("/(tabs)");
       }
     } catch (error: any) {
-      console.error(
-        "Create post error response:",
-        JSON.stringify(error.response?.data, null, 2),
-      );
       const validationErrors = error.response?.data?.errors;
       const errorDetails = validationErrors
         ? Object.values(validationErrors).flat().join("\n")
-        : error.response?.data?.message || "Failed to create post";
+        : error.response?.data?.message ||
+          "Failed to create post. Please try again.";
       Alert.alert("Error", errorDetails);
     } finally {
       setIsSubmitting(false);
@@ -152,7 +151,7 @@ export default function CreatePostScreen() {
           </Text>
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
-          Create Post
+          New post
         </Text>
         <View style={{ width: 50 }} />
       </View>
@@ -162,8 +161,8 @@ export default function CreatePostScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Title
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            TITLE
           </Text>
           <View
             style={[
@@ -186,16 +185,13 @@ export default function CreatePostScreen() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Content
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            CONTENT
           </Text>
           <View
             style={[
               styles.contentContainer,
-              {
-                backgroundColor: theme.cardBackground,
-                borderColor: theme.borderColor,
-              },
+              { borderBottomColor: theme.borderColor },
             ]}
           >
             <TextInput
@@ -214,8 +210,8 @@ export default function CreatePostScreen() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Category
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            CATEGORY
           </Text>
           <View style={styles.categoryPickerRow}>
             {CATEGORIES.map((cat) => {
@@ -225,12 +221,9 @@ export default function CreatePostScreen() {
                   key={cat}
                   style={[
                     styles.categoryChip,
-                    {
-                      backgroundColor: theme.cardBackground,
-                      borderColor: theme.borderColor,
-                    },
+                    { borderColor: theme.borderColor },
                     isActive && {
-                      backgroundColor: theme.accentBackground,
+                      backgroundColor: theme.accent,
                       borderColor: theme.accent,
                     },
                   ]}
@@ -240,7 +233,7 @@ export default function CreatePostScreen() {
                     style={[
                       styles.categoryChipText,
                       { color: theme.textSecondary },
-                      isActive && { color: theme.accent, fontWeight: "bold" },
+                      isActive && { color: "#FFF", fontWeight: "700" },
                     ]}
                   >
                     {cat}
@@ -252,32 +245,27 @@ export default function CreatePostScreen() {
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: theme.textPrimary }]}>
-            Featured Image (Optional)
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            FEATURED IMAGE (OPTIONAL)
           </Text>
           <View
-            style={[
-              styles.imageUploadBox,
-              {
-                backgroundColor: theme.inputBackground,
-                borderColor: theme.borderColor,
-              },
-            ]}
+            style={[styles.imageUploadBox, { borderColor: theme.borderColor }]}
           >
             {imageUri ? (
               <View
                 style={{ width: "100%", height: "100%", position: "relative" }}
               >
-                <Image
+                <ExpoImage
                   source={{ uri: imageUri }}
                   style={styles.uploadedImage}
+                  contentFit="cover"
                 />
                 <TouchableOpacity
                   style={styles.removeImageButton}
                   onPress={() => setImageUri(null)}
                   activeOpacity={0.8}
                 >
-                  <Feather name="x" size={20} color="#FFF" />
+                  <Feather name="x" size={18} color="#FFF" />
                 </TouchableOpacity>
               </View>
             ) : (
@@ -289,7 +277,7 @@ export default function CreatePostScreen() {
                 >
                   <Feather
                     name="image"
-                    size={32}
+                    size={26}
                     color={theme.accent}
                     style={{ marginBottom: 8 }}
                   />
@@ -322,7 +310,7 @@ export default function CreatePostScreen() {
                 >
                   <Feather
                     name="camera"
-                    size={32}
+                    size={26}
                     color={theme.accent}
                     style={{ marginBottom: 8 }}
                   />
@@ -359,32 +347,20 @@ export default function CreatePostScreen() {
             >
               <Text style={styles.publishButtonText}>Publish</Text>
               <Feather
-                name="send"
-                size={18}
+                name="arrow-up-right"
+                size={17}
                 color="#FFF"
                 style={{ marginLeft: 8 }}
               />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[
-                styles.draftButton,
-                {
-                  backgroundColor: theme.cardBackground,
-                  borderColor: theme.accent,
-                },
-              ]}
+              style={styles.draftButton}
               onPress={() => handleSave("draft")}
             >
               <Text style={[styles.draftButtonText, { color: theme.accent }]}>
-                Save Draft
+                Save as draft
               </Text>
-              <Feather
-                name="save"
-                size={18}
-                color={theme.accent}
-                style={{ marginLeft: 8 }}
-              />
             </TouchableOpacity>
           </View>
         )}
@@ -400,25 +376,32 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  cancelText: { fontSize: 16 },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
+  cancelText: { fontSize: 15 },
+  headerTitle: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   scrollContent: { padding: 24, paddingBottom: 100 },
-  inputGroup: { marginBottom: 24 },
-  label: { fontSize: 16, fontWeight: "bold", marginBottom: 8 },
-  titleInputContainer: { borderBottomWidth: 1, paddingBottom: 8 },
-  titleInput: { fontSize: 16, padding: 0 },
-  counterText: { fontSize: 12, textAlign: "right", marginTop: 8 },
-  contentContainer: { borderWidth: 1, borderRadius: 12, overflow: "hidden" },
-  contentInput: { height: 180, padding: 16, fontSize: 15 },
-  wordCount: { fontSize: 12, textAlign: "right", padding: 12 },
+  inputGroup: { marginBottom: 26 },
+  label: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginBottom: 10,
+  },
+  titleInputContainer: { borderBottomWidth: 1.5, paddingBottom: 8 },
+  titleInput: { fontSize: 17, padding: 0, fontWeight: "600" },
+  counterText: { fontSize: 11, textAlign: "right", marginTop: 8 },
+  contentContainer: { borderBottomWidth: 1.5 },
+  contentInput: { minHeight: 160, padding: 0, fontSize: 15, lineHeight: 22 },
+  wordCount: { fontSize: 11, textAlign: "right", paddingVertical: 10 },
   imageUploadBox: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderStyle: "dashed",
-    borderRadius: 16,
-    height: 180,
+    borderRadius: 18,
+    borderTopLeftRadius: 4,
+    height: 168,
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
@@ -438,50 +421,48 @@ const styles = StyleSheet.create({
     height: "60%",
     alignSelf: "center",
   },
-
   removeImageButton: {
     position: "absolute",
     top: 12,
     right: 12,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    backgroundColor: "rgba(20,15,10,0.6)",
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 10,
   },
   categoryPickerRow: { flexDirection: "row", flexWrap: "wrap" },
   categoryChip: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginRight: 10,
-    marginBottom: 10,
+    borderRadius: 16,
+    borderTopLeftRadius: 3,
+    borderWidth: 1.5,
+    marginRight: 9,
+    marginBottom: 9,
   },
-  categoryChipText: { fontSize: 14, fontWeight: "500" },
-  uploadedImage: { width: "100%", height: "100%", resizeMode: "cover" },
-  uploadTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 4 },
+  categoryChipText: { fontSize: 13, fontWeight: "600" },
+  uploadedImage: { width: "100%", height: "100%" },
+  uploadTitle: { fontSize: 15, fontWeight: "700", marginBottom: 4 },
   uploadSubtitle: { fontSize: 12, marginTop: 2 },
-  actionsContainer: { marginTop: 10 },
+  actionsContainer: { marginTop: 12 },
   publishButton: {
     flexDirection: "row",
-    height: 56,
-    borderRadius: 16,
+    height: 54,
+    borderRadius: 14,
+    borderTopLeftRadius: 4,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
-    elevation: 4,
+    marginBottom: 14,
   },
-  publishButtonText: { color: "#FFF", fontSize: 16, fontWeight: "bold" },
+  publishButtonText: { color: "#FFF", fontSize: 15, fontWeight: "800" },
   draftButton: {
     flexDirection: "row",
-    borderWidth: 1,
-    height: 56,
-    borderRadius: 16,
+    height: 50,
     justifyContent: "center",
     alignItems: "center",
   },
-  draftButtonText: { fontSize: 16, fontWeight: "bold" },
+  draftButtonText: { fontSize: 14, fontWeight: "700" },
 });

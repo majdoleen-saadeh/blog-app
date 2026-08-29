@@ -1,26 +1,46 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   TextInput,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Alert,
 } from "react-native";
+import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../src/context/AuthContext";
 import { useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { useTheme } from "../../src/context/ThemeContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const { login } = useAuth();
+  const { login, loginAsGuest } = useAuth();
   const router = useRouter();
   const { theme } = useTheme();
+
+  useEffect(() => {
+    const loadRememberedCredentials = async () => {
+      try {
+        const savedEmail = await AsyncStorage.getItem("rememberedEmail");
+        const savedPassword = await AsyncStorage.getItem("rememberedPassword");
+
+        if (savedEmail && savedPassword) {
+          setEmail(savedEmail);
+          setPassword(savedPassword);
+          setRememberMe(true);
+        }
+      } catch (error) {
+        console.error("Failed to load credentials", error);
+      }
+    };
+
+    loadRememberedCredentials();
+  }, []);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -30,10 +50,30 @@ export default function LoginScreen() {
 
     const success = await login(email.trim(), password.trim());
     if (success) {
-      //direct to home
-      router.replace("/(tabs)");
+      try {
+        if (rememberMe) {
+          await AsyncStorage.setItem("rememberedEmail", email.trim());
+          await AsyncStorage.setItem("rememberedPassword", password.trim());
+        } else {
+          await AsyncStorage.removeItem("rememberedEmail");
+          await AsyncStorage.removeItem("rememberedPassword");
+        }
+      } catch (error) {
+        console.error("Failed to save credentials", error);
+      }
+
+      router.replace("/");
     } else {
       Alert.alert("Login Failed", "Invalid credentials or server error");
+    }
+  };
+  const handleGuestLogin = async () => {
+    try {
+      await loginAsGuest();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      router.replace("/");
     }
   };
 
@@ -41,10 +81,6 @@ export default function LoginScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.background }]}
     >
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
-      </TouchableOpacity>
-
       <View style={styles.headerContainer}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           Welcome back!
@@ -118,7 +154,14 @@ export default function LoginScreen() {
             onPress={() => setRememberMe(!rememberMe)}
           >
             <View
-              style={[styles.checkbox, rememberMe && styles.checkboxChecked]}
+              style={[
+                styles.checkbox,
+                { borderColor: theme.iconColor },
+                rememberMe && {
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
+                },
+              ]}
             >
               {rememberMe && <Feather name="check" size={12} color="#fff" />}
             </View>
@@ -138,35 +181,77 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={styles.primaryButton} onPress={handleLogin}>
+        <TouchableOpacity
+          style={[
+            styles.primaryButton,
+            { backgroundColor: theme.accent, shadowColor: theme.accent },
+          ]}
+          onPress={handleLogin}
+        >
           <Text style={styles.primaryButtonText}>Login</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.dividerContainer}>
-        <View style={styles.line} />
-        <Text style={styles.dividerText}>or continue with</Text>
-        <View style={styles.line} />
+        <View style={[styles.line, { backgroundColor: theme.borderColor }]} />
+        <Text style={[styles.dividerText, { color: theme.textSecondary }]}>
+          or continue with
+        </Text>
+        <View style={[styles.line, { backgroundColor: theme.borderColor }]} />
       </View>
 
       <View style={styles.socialContainer}>
-        <TouchableOpacity style={styles.socialButton}>
+        <TouchableOpacity
+          style={[
+            styles.socialButton,
+            {
+              backgroundColor: theme.cardBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Ionicons name="logo-google" size={22} color="#EA4335" />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.socialButton}>
-          <Ionicons name="logo-apple" size={22} color="#000" />
+        <TouchableOpacity
+          style={[
+            styles.socialButton,
+            {
+              backgroundColor: theme.cardBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
+          <Ionicons name="logo-apple" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.socialButton}>
+        <TouchableOpacity
+          style={[
+            styles.socialButton,
+            {
+              backgroundColor: theme.cardBackground,
+              borderColor: theme.borderColor,
+            },
+          ]}
+        >
           <Ionicons name="logo-facebook" size={22} color="#1877F2" />
         </TouchableOpacity>
       </View>
 
       <View style={styles.footerContainer}>
-        <Text style={styles.footerText}>Don&apos;t have an account? </Text>
+        <Text style={[styles.footerText, { color: theme.textSecondary }]}>
+          Don't have an account?{" "}
+        </Text>
         <TouchableOpacity onPress={() => router.push("/auth/register" as any)}>
-          <Text style={styles.linkText}>Sign up</Text>
+          <Text style={[styles.linkText, { color: theme.accent }]}>
+            Sign up
+          </Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity style={styles.guestButton} onPress={handleGuestLogin}>
+        <Text style={[styles.guestButtonText, { color: theme.textSecondary }]}>
+          Continue as Guest
+        </Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -174,15 +259,8 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
     paddingHorizontal: 24,
     justifyContent: "center",
-  },
-  backButton: {
-    position: "absolute",
-    top: 50,
-    left: 24,
-    padding: 8,
   },
   headerContainer: {
     marginBottom: 24,
@@ -191,12 +269,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: "bold",
-    color: "#1E1E2D",
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
-    color: "#7C7C8A",
     textAlign: "center",
   },
   formContainer: {
@@ -206,12 +282,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     marginBottom: 16,
-    backgroundColor: "#FAFAFC",
   },
   inputIcon: {
     marginRight: 12,
@@ -219,7 +293,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: "#1E1E2D",
   },
   rowBetween: {
     flexDirection: "row",
@@ -235,32 +308,23 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderWidth: 1,
-    borderColor: "#A0A0AB",
     borderRadius: 4,
     marginRight: 8,
     justifyContent: "center",
     alignItems: "center",
   },
-  checkboxChecked: {
-    backgroundColor: "#6C5CE7",
-    borderColor: "#6C5CE7",
-  },
   checkboxLabel: {
     fontSize: 14,
-    color: "#7C7C8A",
   },
   forgotText: {
     fontSize: 14,
-    color: "#6C5CE7",
     fontWeight: "500",
   },
   primaryButton: {
-    backgroundColor: "#6C5CE7",
     height: 56,
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#6C5CE7",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -279,11 +343,9 @@ const styles = StyleSheet.create({
   line: {
     flex: 1,
     height: 1,
-    backgroundColor: "#E5E5EA",
   },
   dividerText: {
     marginHorizontal: 12,
-    color: "#A0A0AB",
     fontSize: 13,
   },
   socialContainer: {
@@ -295,12 +357,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 52,
     borderWidth: 1,
-    borderColor: "#E5E5EA",
     borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     marginHorizontal: 6,
-    backgroundColor: "#fff",
   },
   footerContainer: {
     flexDirection: "row",
@@ -308,12 +368,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   footerText: {
-    color: "#7C7C8A",
     fontSize: 14,
   },
   linkText: {
-    color: "#6C5CE7",
     fontSize: 14,
     fontWeight: "bold",
+  },
+  guestButton: {
+    marginTop: 24,
+    alignItems: "center",
+    paddingVertical: 10,
+  },
+  guestButtonText: {
+    fontSize: 15,
+    fontWeight: "500",
+    textDecorationLine: "underline",
   },
 });
