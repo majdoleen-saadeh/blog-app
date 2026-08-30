@@ -47,15 +47,18 @@ export default function UserProfileScreen() {
     if (!id) return;
     try {
       setIsLoadingPosts(true);
-      const res = await postService.getAllPosts();
-      const allPosts = res?.data?.data || res?.data || res || [];
+      const res = await userService.getUserPosts(Number(id));
 
-      const filteredPosts = allPosts.filter(
-        (post: any) => Number(post.user_id) === Number(id),
+      const userSpecificPosts = res?.data?.data || res?.data || res || [];
+
+      const sortedPosts = userSpecificPosts.sort(
+        (a: any, b: any) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       );
 
-      setUserPosts(filteredPosts);
+      setUserPosts(sortedPosts);
     } catch (error) {
+      console.error(error);
     } finally {
       setIsLoadingPosts(false);
     }

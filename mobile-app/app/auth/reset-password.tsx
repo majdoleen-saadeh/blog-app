@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   View,
   TextInput,
@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Alert,
   Keyboard,
+  ActivityIndicator,
 } from "react-native";
 import { AppText as Text } from "../../src/components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,11 +16,13 @@ import { api } from "../../src/services/api";
 import { useTheme } from "../../src/context/ThemeContext";
 
 export default function ResetPasswordScreen() {
-  const { email } = useLocalSearchParams<{ email: string }>();
+  const { email, token } = useLocalSearchParams<{
+    email: string;
+    token: string;
+  }>();
   const router = useRouter();
   const { theme } = useTheme();
 
-  const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
 
@@ -27,16 +30,8 @@ export default function ResetPasswordScreen() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isOtpFocused, setIsOtpFocused] = useState(false);
-
-  const otpInputRef = useRef<TextInput>(null);
 
   const handleResetPassword = async () => {
-    if (token.length !== 4) {
-      Alert.alert("Error", "Please enter the 4-digit verification code.");
-      return;
-    }
-
     if (!password || !passwordConfirmation) {
       Alert.alert("Error", "Please fill in all fields.");
       return;
@@ -53,7 +48,7 @@ export default function ResetPasswordScreen() {
 
       const formData = new FormData();
       formData.append("email", email as string);
-      formData.append("token", token);
+      formData.append("token", token as string); // نبعت التوكن الجاهز
       formData.append("new_password", password);
       formData.append("password_confirmation", passwordConfirmation);
 
@@ -90,58 +85,11 @@ export default function ResetPasswordScreen() {
           Create New Password
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Enter the 4-digit verification code sent to your email and your new
-          secure password.
+          Your new password must be unique and secure.
         </Text>
       </View>
 
       <View style={styles.formContainer}>
-        {/* OTP 4 Boxes Input */}
-        <View style={styles.otpSection}>
-          <TouchableOpacity
-            activeOpacity={1}
-            onPress={() => otpInputRef.current?.focus()}
-            style={styles.otpBoxesContainer}
-          >
-            {[0, 1, 2, 3].map((index) => {
-              const isFilled = token.length > index;
-              const isActive = token.length === index && isOtpFocused;
-
-              return (
-                <View
-                  key={index}
-                  style={[
-                    styles.otpBox,
-                    {
-                      backgroundColor: theme.inputBackground,
-                      borderColor: isActive ? theme.accent : theme.borderColor,
-                    },
-                    isActive && styles.otpBoxActive,
-                  ]}
-                >
-                  <Text style={[styles.otpText, { color: theme.textPrimary }]}>
-                    {isFilled ? "●" : ""}
-                  </Text>
-                </View>
-              );
-            })}
-          </TouchableOpacity>
-
-          <TextInput
-            ref={otpInputRef}
-            value={token}
-            onChangeText={(text) => {
-              setToken(text.replace(/[^0-9]/g, "").slice(0, 4));
-            }}
-            keyboardType="number-pad"
-            maxLength={4}
-            style={styles.hiddenOtpInput}
-            onFocus={() => setIsOtpFocused(true)}
-            onBlur={() => setIsOtpFocused(false)}
-            autoFocus
-          />
-        </View>
-
         <View
           style={[
             styles.inputWrapper,
@@ -217,9 +165,11 @@ export default function ResetPasswordScreen() {
           onPress={handleResetPassword}
           disabled={isLoading}
         >
-          <Text style={styles.primaryButtonText}>
-            {isLoading ? "Resetting..." : "Reset Password"}
-          </Text>
+          {isLoading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.primaryButtonText}>Reset Password</Text>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -227,11 +177,7 @@ export default function ResetPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 24,
-    justifyContent: "center",
-  },
+  container: { flex: 1, paddingHorizontal: 24, justifyContent: "center" },
   backButton: {
     position: "absolute",
     top: 50,
@@ -239,55 +185,15 @@ const styles = StyleSheet.create({
     padding: 8,
     zIndex: 10,
   },
-  headerContainer: {
-    marginBottom: 30,
-    alignItems: "center",
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: "bold",
-    marginBottom: 12,
-  },
+  headerContainer: { marginBottom: 30, alignItems: "center" },
+  title: { fontSize: 26, fontWeight: "bold", marginBottom: 12 },
   subtitle: {
     fontSize: 14,
     textAlign: "center",
     lineHeight: 22,
     paddingHorizontal: 10,
   },
-  formContainer: {
-    marginBottom: 16,
-  },
-
-  // تنسيقات الـ OTP
-  otpSection: {
-    marginBottom: 26,
-  },
-  otpBoxesContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 10,
-  },
-  otpBox: {
-    width: 60,
-    height: 65,
-    borderWidth: 1.5,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  otpBoxActive: {
-    borderWidth: 2,
-  },
-  otpText: {
-    fontSize: 22,
-  },
-  hiddenOtpInput: {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    opacity: 0,
-  },
-
+  formContainer: { marginBottom: 16 },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
@@ -297,13 +203,8 @@ const styles = StyleSheet.create({
     height: 56,
     marginBottom: 20,
   },
-  inputIcon: {
-    marginRight: 12,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-  },
+  inputIcon: { marginRight: 12 },
+  input: { flex: 1, fontSize: 15 },
   primaryButton: {
     height: 56,
     borderRadius: 16,
@@ -315,9 +216,5 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  primaryButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
+  primaryButtonText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
 });

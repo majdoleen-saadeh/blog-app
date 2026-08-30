@@ -62,7 +62,7 @@ export default function LoginScreen() {
         console.error("Failed to save credentials", error);
       }
 
-      router.replace("/");
+      router.replace("/(tabs)");
     } else {
       Alert.alert("Login Failed", "Invalid credentials or server error");
     }
@@ -73,7 +73,7 @@ export default function LoginScreen() {
     } catch (error) {
       console.error(error);
     } finally {
-      router.replace("/");
+      router.replace("/(tabs)");
     }
   };
 

@@ -57,6 +57,7 @@ const BottomSheet = ({ visible, onClose, title, children, theme }: any) => (
     animationType="slide"
     transparent={true}
     onRequestClose={onClose}
+    statusBarTranslucent={true}
   >
     <View style={styles.modalOverlay}>
       <TouchableOpacity
@@ -91,7 +92,8 @@ const BottomSheet = ({ visible, onClose, title, children, theme }: any) => (
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { logout } = useAuth();
+  const { token, logout } = useAuth();
+  const isGuest = token === "GUEST";
 
   const { mode, colorScheme, theme, setMode, setColorScheme } = useTheme();
 
@@ -99,6 +101,12 @@ export default function SettingsScreen() {
   const [isPrivacyVisible, setIsPrivacyVisible] = useState(false);
 
   const handleLogout = () => {
+    if (isGuest) {
+      logout();
+      router.replace("/auth/login");
+      return;
+    }
+
     Alert.alert("Logout", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
       {
@@ -129,47 +137,51 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          ACCOUNT
-        </Text>
-        <View
-          style={[
-            styles.sectionContainer,
-            {
-              backgroundColor: theme.cardBackground,
-              borderColor: theme.borderColor,
-            },
-          ]}
-        >
-          <SettingRow
-            icon="lock"
-            title="Change Password"
-            isLast
-            theme={theme}
-            onPress={() => router.push("/change-password" as any)}
-          />
-        </View>
+        {!isGuest && (
+          <>
+            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              ACCOUNT
+            </Text>
+            <View
+              style={[
+                styles.sectionContainer,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <SettingRow
+                icon="lock"
+                title="Change Password"
+                isLast
+                theme={theme}
+                onPress={() => router.push("/change-password" as any)}
+              />
+            </View>
 
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          CONTENT
-        </Text>
-        <View
-          style={[
-            styles.sectionContainer,
-            {
-              backgroundColor: theme.cardBackground,
-              borderColor: theme.borderColor,
-            },
-          ]}
-        >
-          <SettingRow
-            icon="bookmark"
-            title="Saved Posts"
-            isLast
-            theme={theme}
-            onPress={() => router.push("/saved-posts" as any)}
-          />
-        </View>
+            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              CONTENT
+            </Text>
+            <View
+              style={[
+                styles.sectionContainer,
+                {
+                  backgroundColor: theme.cardBackground,
+                  borderColor: theme.borderColor,
+                },
+              ]}
+            >
+              <SettingRow
+                icon="bookmark"
+                title="Saved Posts"
+                isLast
+                theme={theme}
+                onPress={() => router.push("/saved-posts" as any)}
+              />
+            </View>
+          </>
+        )}
 
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           GENERAL
@@ -297,12 +309,14 @@ export default function SettingsScreen() {
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Feather
-            name="log-out"
+            name={isGuest ? "log-in" : "log-out"}
             size={18}
             color="#B54834"
             style={{ marginRight: 8 }}
           />
-          <Text style={styles.logoutText}>Log out</Text>
+          <Text style={styles.logoutText}>
+            {isGuest ? "Log In" : "Log out"}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -443,7 +457,7 @@ export default function SettingsScreen() {
           <Text style={[styles.sheetText, { color: theme.textSecondary }]}>
             If you have any questions or concerns about this Privacy Policy or
             how your data is handled, please contact our privacy team at:
-            privacy@bloghub.com.
+            majdoleensaadeh555@gmail.com.
           </Text>
         </View>
       </BottomSheet>

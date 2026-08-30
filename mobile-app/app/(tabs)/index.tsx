@@ -113,29 +113,28 @@ export default function HomeScreen() {
 
   useEffect(() => {
     const sendTestNotification = async () => {
-      try {
-        const lastNotifiedToken =
-          await AsyncStorage.getItem("lastNotifiedToken");
-
-        if (lastNotifiedToken !== token) {
-          const { status } = await Notifications.requestPermissionsAsync();
-          if (status === "granted") {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: "BlogHub! 👋",
-                body: "New post here!",
-                sound: true,
-              },
-              trigger: null,
-            });
-            await AsyncStorage.setItem("lastNotifiedToken", token || "GUEST");
-          }
-        }
-      } catch (error) {}
+      // try {
+      //   const lastNotifiedToken =
+      //     await AsyncStorage.getItem("lastNotifiedToken");
+      //   if (lastNotifiedToken !== token) {
+      //     const { status } = await Notifications.requestPermissionsAsync();
+      //     if (status === "granted") {
+      //       await Notifications.scheduleNotificationAsync({
+      //         content: {
+      //           title: "BlogHub! 👋",
+      //           body: "New post here!",
+      //           sound: true,
+      //         },
+      //         trigger: null,
+      //       });
+      //       await AsyncStorage.setItem("lastNotifiedToken", token || "GUEST");
+      //     }
+      //   }
+      // } catch (error) {}
     };
 
     if (token) {
-      sendTestNotification();
+      //  sendTestNotification();
     }
   }, [token]);
 
@@ -203,12 +202,16 @@ export default function HomeScreen() {
     ]).start(() => setIsMenuOpen(false));
   };
 
-  const navigateTo = (path: any) => {
+  const navigateTo = (path: any, isProtected: boolean = true) => {
     closeMenu();
 
-    handleProtectedAction(() => {
+    if (isProtected) {
+      handleProtectedAction(() => {
+        router.push(path);
+      });
+    } else {
       router.push(path);
-    });
+    }
   };
 
   useFocusEffect(
@@ -252,18 +255,40 @@ export default function HomeScreen() {
   };
 
   const handleToggleLikeFromHome = async (postId: number) => {
+    const postToUpdate = posts.find((p) => p.id === postId);
+    if (!postToUpdate) return;
+
+    const previousIsVoted = postToUpdate.is_voted;
+    const previousVotesCount = postToUpdate.votes_count || 0;
+
+    // Optimistic Update
     setPosts((currentPosts) =>
       currentPosts.map((p) =>
-        p.id === postId ? { ...p, is_voted: !p.is_voted } : p,
+        p.id === postId
+          ? {
+              ...p,
+              is_voted: !previousIsVoted,
+              votes_count: previousIsVoted
+                ? Math.max(0, previousVotesCount - 1)
+                : previousVotesCount + 1,
+            }
+          : p,
       ),
     );
 
     try {
       await postService.toggleVote(postId);
     } catch (error) {
+      // Rollback
       setPosts((currentPosts) =>
         currentPosts.map((p) =>
-          p.id === postId ? { ...p, is_voted: !p.is_voted } : p,
+          p.id === postId
+            ? {
+                ...p,
+                is_voted: previousIsVoted,
+                votes_count: previousVotesCount,
+              }
+            : p,
         ),
       );
     }
@@ -430,7 +455,7 @@ export default function HomeScreen() {
 
               <TouchableOpacity
                 style={styles.menuItem}
-                onPress={() => navigateTo("/(tabs)/profile")}
+                onPress={() => navigateTo("/(tabs)/profile", true)}
               >
                 <Feather
                   name="user"
@@ -445,7 +470,7 @@ export default function HomeScreen() {
 
               <TouchableOpacity
                 style={styles.menuItem}
-                onPress={() => navigateTo("/dashboard")}
+                onPress={() => navigateTo("/dashboard", true)}
               >
                 <Feather
                   name="pie-chart"
@@ -460,7 +485,7 @@ export default function HomeScreen() {
 
               <TouchableOpacity
                 style={styles.menuItem}
-                onPress={() => navigateTo("/(tabs)/settings")}
+                onPress={() => navigateTo("/(tabs)/settings", false)}
               >
                 <Feather
                   name="settings"
@@ -552,11 +577,7 @@ export default function HomeScreen() {
                         <TouchableOpacity
                           activeOpacity={0.9}
                           style={styles.featuredContainer}
-                          onPress={() =>
-                            handleProtectedAction(() =>
-                              router.push(`/post/${item.id}` as any),
-                            )
-                          }
+                          onPress={() => router.push(`/post/${item.id}` as any)}
                         >
                           <ExpoImage
                             source={{
@@ -717,11 +738,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.postCard}
               activeOpacity={0.7}
-              onPress={() =>
-                handleProtectedAction(() =>
-                  router.push(`/post/${item.id}` as any),
-                )
-              }
+              onPress={() => router.push(`/post/${item.id}` as any)}
             >
               <PostThumbnail
                 uri={item.featured_image_url || DEFAULT_IMAGE_URL}
@@ -761,7 +778,10 @@ export default function HomeScreen() {
 
               <View style={styles.postActions}>
                 <TouchableOpacity
-                  style={[styles.iconButton, { marginBottom: 14 }]}
+                  style={[
+                    styles.iconButton,
+                    { marginBottom: 14, alignItems: "center" },
+                  ]}
                   onPress={() =>
                     handleProtectedAction(() =>
                       handleToggleLikeFromHome(item.id),
@@ -773,6 +793,17 @@ export default function HomeScreen() {
                     size={21}
                     color={item.is_voted ? "#C1502E" : theme.iconColor}
                   />
+
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: theme.textSecondary,
+                      marginTop: 3,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {item.votes_count || 0}
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity

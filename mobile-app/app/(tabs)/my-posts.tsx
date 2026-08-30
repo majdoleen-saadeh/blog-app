@@ -15,6 +15,7 @@ import { userService } from "../../src/services/userService";
 import { postService } from "../../src/services/postService";
 import { PostThumbnail } from "../../src/components/post-thumbnail";
 import { useTheme } from "../../src/context/ThemeContext";
+import { useAuth } from "../../src/context/AuthContext";
 
 const FILTERS = ["All", "Published", "Draft"];
 
@@ -24,14 +25,21 @@ const DEFAULT_IMAGE_URL =
 export default function MyPostsScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const { token } = useAuth();
+  const isGuest = token === "GUEST";
+
   const [activeFilter, setActiveFilter] = useState("All");
   const [posts, setPosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
-      fetchMyPosts();
-    }, []),
+      if (!isGuest) {
+        fetchMyPosts();
+      } else {
+        setIsLoading(false);
+      }
+    }, [isGuest]),
   );
 
   const fetchMyPosts = async () => {
@@ -167,6 +175,32 @@ export default function MyPostsScreen() {
       </TouchableOpacity>
     );
   };
+
+  if (isGuest) {
+    return (
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={["top"]}
+      >
+        <View style={[styles.header, { justifyContent: "center" }]}>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            My Posts
+          </Text>
+        </View>
+        <View style={styles.center}>
+          <Feather
+            name="lock"
+            size={40}
+            color={theme.textSecondary}
+            style={{ marginBottom: 16 }}
+          />
+          <Text style={{ color: theme.textSecondary, fontSize: 16 }}>
+            Please log in to see your posts.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView

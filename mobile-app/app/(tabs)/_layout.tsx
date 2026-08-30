@@ -109,7 +109,6 @@ export default function TabsLayout() {
 
       <MaterialTopTabs.Screen
         name="settings"
-        listeners={{ tabPress: handleProtectedTab }}
         options={{
           title: "Settings",
           tabBarIcon: ({ color }: { color: string }) => (

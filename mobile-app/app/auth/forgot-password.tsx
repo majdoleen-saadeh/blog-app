@@ -43,7 +43,7 @@ export default function ForgotPasswordScreen() {
             text: "Enter Code",
             onPress: () =>
               router.push({
-                pathname: "/auth/reset-password",
+                pathname: "/auth/verify-otp",
                 params: { email },
               }),
           },
