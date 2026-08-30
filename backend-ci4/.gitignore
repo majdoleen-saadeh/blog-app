@@ -6,10 +6,10 @@
 .DS_Store
 .AppleDouble
 .LSOverride
+app/Config/App.php
 
 # OS X Thumbnails
 ._*
-
 # Windows image file caches
 Thumbs.db
 ehthumbs.db
