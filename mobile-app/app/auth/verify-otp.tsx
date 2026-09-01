@@ -29,7 +29,7 @@ export default function VerifyOtpScreen() {
     }
 
     Keyboard.dismiss();
-    router.push({
+    router.replace({
       pathname: "/auth/reset-password",
       params: { email, token },
     });
@@ -39,10 +39,6 @@ export default function VerifyOtpScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.background }]}
     >
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
-      </TouchableOpacity>
-
       <View style={styles.headerContainer}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           Verify OTP
